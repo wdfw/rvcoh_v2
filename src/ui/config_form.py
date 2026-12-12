@@ -1,0 +1,161 @@
+"""Launcher fields and YAML serialization for the local component configs."""
+
+from dataclasses import asdict
+from pathlib import Path
+
+from src.config import Config, parse_size
+from src.config.instruction import DEFAULT_INSTRUCTION_LATENCIES
+from src.ui.launcher_widgets import Value
+from src.ui.yaml_format import dump_yaml, merge_text, preserve_integer_literals, typed_values
+
+SIZE_FIELDS = {
+    "imem": ("size",),
+    "dmem": ("size", "stack_size"),
+    "cache": ("capacity_bytes", "line_size_bytes"),
+}
+CHOICES = {
+    ("system", "num_cores"): (1, 2, 3, 4),
+    ("cache", "replacement"): ("LRU", "RANDOM"),
+}
+SECTIONS = {
+    "system": (
+        "System",
+        "Execution",
+        "Choose the Hart count. Cache mode is selected in the simulator.",
+    ),
+    "imem": ("IMEM", "Instruction memory", "Address layout for executable instructions."),
+    "dmem": ("DMEM", "Data memory", "Storage, access latency and each Hart's stack."),
+    "cache": ("Cache", "L1 data cache", "Private cache geometry and replacement policy."),
+    "bus": ("Bus", "Memory interconnect", "Separate request and response transfer delays."),
+    "instruction": (
+        "Instructions",
+        "Instruction latency",
+        "Execution latency in cycles per instruction.",
+    ),
+}
+FIELD_INFO = {
+    "num_cores": ("Harts", "1 to 4 processors"),
+    "base_address": ("Base address", "Hexadecimal, e.g. 0x80000000"),
+    "size": ("Memory size", "Byte size: 2^14 or 16KiB"),
+    "stack_size": ("Stack per Hart", "Byte size: 2^12 or 4KiB"),
+    "capacity_bytes": ("Capacity", "Byte size: 2^10 or 1KiB"),
+    "line_size_bytes": ("Line size", "Byte size: 16B or 2^4"),
+    "associativity": ("Associativity", "Ways per set; power of two"),
+    "lookup_latency": ("Lookup latency", "Cycles per local cache access (hit or miss)"),
+    "snoop_latency": ("Snoop latency", "Cycles for coherence lookup and state update"),
+    "request_latency": ("Request latency", "Cycles to deliver a request / control message"),
+    "response_latency": ("Response latency", "Cycles to return data / completion acknowledgement"),
+    "read_latency": ("Read latency", "Cycles per read / LR"),
+    "write_latency": ("Write latency", "Cycles per write / SC; AMO = read + write"),
+    "seed": ("Random seed", "Used by random selection"),
+    "replacement": ("Replacement", "LRU or random victim selection"),
+}
+HIDDEN_SYSTEM_FIELDS = ("max_cycles", "use_cache", "protocol")
+
+
+def size_text(value: int) -> str:
+    if value % 1024 == 0:
+        return f"{value // 1024}KiB"
+    return f"{value}B"
+
+
+def config_to_mapping(config: Config, *, source: dict | None = None) -> dict:
+    mapping = {
+        "system": asdict(config.system),
+        "imem": asdict(config.imem),
+        "dmem": asdict(config.dmem),
+        "cache": asdict(config.cache),
+        "bus": asdict(config.bus),
+        "display": asdict(config.display),
+        "instruction": {
+            "latency": {op: config.instruction.latency(op) for op in DEFAULT_INSTRUCTION_LATENCIES}
+        },
+    }
+    mapping["system"].pop("keeping_event")
+    preserve_integer_literals(mapping, source or {})
+    for section, keys in SIZE_FIELDS.items():
+        original = (source or {}).get(section, {})
+        if section == "cache" and source and "l1d" in source:
+            original = {
+                "capacity_bytes": source["l1d"].get("size"),
+                "line_size_bytes": source["l1d"].get("line_size"),
+            }
+        for key in keys:
+            value = mapping[section][key]
+            literal = original.get(key)
+            mapping[section][key] = (
+                literal
+                if isinstance(literal, str) and parse_size(literal) == value
+                else size_text(value)
+            )
+    return mapping
+
+
+def save_yaml(config: Config, path: Path, *, source: dict | None = None) -> None:
+    config.validate()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(dump_yaml(config_to_mapping(config, source=source)), encoding="utf-8")
+
+
+class ConfigForm:
+    def __init__(self):
+        self.variables = {}
+        self.schema = config_to_mapping(Config())
+        self.defaults = {section: values.copy() for section, values in self.schema.items()}
+        self.defaults.pop("display")
+        for key in HIDDEN_SYSTEM_FIELDS:
+            self.defaults["system"].pop(key)
+        for section, values in self.defaults.items():
+            if section == "instruction":
+                values = values["latency"]
+            for key in values:
+                self.variables[section, key] = Value()
+        self.show(Config())
+
+    def show(self, config: Config | dict) -> None:
+        if not isinstance(config, (Config, dict)):
+            raise TypeError("the config root must be a mapping")
+        supplied = config_to_mapping(config) if isinstance(config, Config) else config.copy()
+        # General simulator configs may include this runtime setting. The UI
+        # always uses keeping_event=0 and neither exposes nor exports it.
+        if isinstance(supplied.get("system"), dict):
+            supplied["system"] = supplied["system"].copy()
+            supplied["system"].pop("keeping_event", None)
+        # Retain legacy field aliases without parsing their values.
+        if "l1d" in supplied:
+            if "cache" in supplied:
+                raise ValueError("use either l1d or cache, not both")
+            cache = supplied.pop("l1d")
+            if not isinstance(cache, dict):
+                raise TypeError("l1d must be a mapping")
+            aliases = {
+                "size": "capacity_bytes",
+                "line_size": "line_size_bytes",
+                "assoc": "associativity",
+            }
+            supplied["cache"] = {aliases.get(key, key): value for key, value in cache.items()}
+        self._raw = merge_text(self.schema, supplied)
+        for section, defaults in self.defaults.items():
+            values = self._raw[section]
+            if section == "instruction":
+                values = values["latency"]
+                defaults = defaults["latency"]
+            for key in defaults:
+                self.variables[section, key].set(values[key])
+
+    def read(self) -> Config:
+        mapping = typed_values(self.field_literals(), self.schema)
+        config = Config.from_mapping(mapping)
+        if not 1 <= config.system.num_cores <= 4:
+            raise ValueError("UI supports 1 to 4 Harts")
+        return config
+
+    def field_literals(self) -> dict:
+        """Snapshot all raw strings, including settings without a visible field."""
+        literals = merge_text(self.schema, self._raw)
+        for (section, key), variable in self.variables.items():
+            values = literals[section]
+            if section == "instruction":
+                values = values["latency"]
+            values[key] = variable.get()
+        return literals

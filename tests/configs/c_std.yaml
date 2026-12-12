@@ -1,0 +1,18 @@
+system:
+  num_cores: 1 # 單核測試標準 C library，不涉及多核 library state
+  protocol: MSI # 啟用 coherence Cache
+  use_cache: true # 結果可能留在 dirty Cache
+  max_cycles: 10000 # 避免異常流程無限執行
+l1d:
+  lookup_latency: 0
+  snoop_latency: 0
+  size: '1KiB' # 每核 Cache 容量
+  line_size: '2^4' # 每條 line 為 16 bytes
+  assoc: 2 # 每個 set 的 way 數
+  replacement: LRU # 替換策略
+dmem:
+  read_latency: 6 # DMEM 存取延遲 cycles
+  write_latency: 6 # DMEM 存取延遲 cycles
+bus:
+  request_latency: 1
+  response_latency: 0

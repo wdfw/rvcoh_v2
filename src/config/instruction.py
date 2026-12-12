@@ -1,0 +1,88 @@
+"""Per-instruction execution latency, separate from Bus and memory waits."""
+
+from src.config.validation import require_int
+
+DEFAULT_INSTRUCTION_LATENCY = 1  # 指令預設執行的 cycle 數
+
+DEFAULT_INSTRUCTION_LATENCIES = {
+    "LUI": DEFAULT_INSTRUCTION_LATENCY,
+    "AUIPC": DEFAULT_INSTRUCTION_LATENCY,
+    "JAL": DEFAULT_INSTRUCTION_LATENCY,
+    "JALR": DEFAULT_INSTRUCTION_LATENCY,
+    "BEQ": DEFAULT_INSTRUCTION_LATENCY,
+    "BNE": DEFAULT_INSTRUCTION_LATENCY,
+    "BLT": DEFAULT_INSTRUCTION_LATENCY,
+    "BGE": DEFAULT_INSTRUCTION_LATENCY,
+    "BLTU": DEFAULT_INSTRUCTION_LATENCY,
+    "BGEU": DEFAULT_INSTRUCTION_LATENCY,
+    "LB": DEFAULT_INSTRUCTION_LATENCY,
+    "LH": DEFAULT_INSTRUCTION_LATENCY,
+    "LW": DEFAULT_INSTRUCTION_LATENCY,
+    "LBU": DEFAULT_INSTRUCTION_LATENCY,
+    "LHU": DEFAULT_INSTRUCTION_LATENCY,
+    "SB": DEFAULT_INSTRUCTION_LATENCY,
+    "SH": DEFAULT_INSTRUCTION_LATENCY,
+    "SW": DEFAULT_INSTRUCTION_LATENCY,
+    "ADDI": DEFAULT_INSTRUCTION_LATENCY,
+    "SLTI": DEFAULT_INSTRUCTION_LATENCY,
+    "SLTIU": DEFAULT_INSTRUCTION_LATENCY,
+    "XORI": DEFAULT_INSTRUCTION_LATENCY,
+    "ORI": DEFAULT_INSTRUCTION_LATENCY,
+    "ANDI": DEFAULT_INSTRUCTION_LATENCY,
+    "SLLI": DEFAULT_INSTRUCTION_LATENCY,
+    "SRLI": DEFAULT_INSTRUCTION_LATENCY,
+    "SRAI": DEFAULT_INSTRUCTION_LATENCY,
+    "ADD": DEFAULT_INSTRUCTION_LATENCY,
+    "SUB": DEFAULT_INSTRUCTION_LATENCY,
+    "SLL": DEFAULT_INSTRUCTION_LATENCY,
+    "SLT": DEFAULT_INSTRUCTION_LATENCY,
+    "SLTU": DEFAULT_INSTRUCTION_LATENCY,
+    "XOR": DEFAULT_INSTRUCTION_LATENCY,
+    "SRL": DEFAULT_INSTRUCTION_LATENCY,
+    "SRA": DEFAULT_INSTRUCTION_LATENCY,
+    "OR": DEFAULT_INSTRUCTION_LATENCY,
+    "AND": DEFAULT_INSTRUCTION_LATENCY,
+    "MUL": DEFAULT_INSTRUCTION_LATENCY,
+    "MULH": DEFAULT_INSTRUCTION_LATENCY,
+    "MULHSU": DEFAULT_INSTRUCTION_LATENCY,
+    "MULHU": DEFAULT_INSTRUCTION_LATENCY,
+    "DIV": DEFAULT_INSTRUCTION_LATENCY,
+    "DIVU": DEFAULT_INSTRUCTION_LATENCY,
+    "REM": DEFAULT_INSTRUCTION_LATENCY,
+    "REMU": DEFAULT_INSTRUCTION_LATENCY,
+    "FENCE": DEFAULT_INSTRUCTION_LATENCY,
+    "ECALL": DEFAULT_INSTRUCTION_LATENCY,
+    "LR.W": DEFAULT_INSTRUCTION_LATENCY,
+    "SC.W": DEFAULT_INSTRUCTION_LATENCY,
+    "AMOSWAP.W": DEFAULT_INSTRUCTION_LATENCY,
+    "AMOADD.W": DEFAULT_INSTRUCTION_LATENCY,
+    "AMOXOR.W": DEFAULT_INSTRUCTION_LATENCY,
+    "AMOAND.W": DEFAULT_INSTRUCTION_LATENCY,
+    "AMOOR.W": DEFAULT_INSTRUCTION_LATENCY,
+    "AMOMIN.W": DEFAULT_INSTRUCTION_LATENCY,
+    "AMOMAX.W": DEFAULT_INSTRUCTION_LATENCY,
+    "AMOMINU.W": DEFAULT_INSTRUCTION_LATENCY,
+    "AMOMAXU.W": DEFAULT_INSTRUCTION_LATENCY,
+}
+
+
+class InstructionConfig:
+    """Merge op overrides with defaults; latencies are nonnegative cycle counts."""
+
+    def __init__(self, latency: dict[str, int] | None = None):
+        self._latencies = {} if latency is None else latency
+        self.validate()
+        self._latencies = DEFAULT_INSTRUCTION_LATENCIES | self._latencies
+
+    def latency(self, op: str) -> int:
+        """Return the execution cycles for an instruction mnemonic."""
+        return self._latencies[op]
+
+    def validate(self) -> None:
+        if not isinstance(self._latencies, dict):
+            raise TypeError("instruction.latency must be a mapping")
+        unknown = self._latencies.keys() - DEFAULT_INSTRUCTION_LATENCIES.keys()
+        if unknown:
+            raise ValueError(f"unsupported instruction latency ops: {unknown}")
+        for op, cycles in self._latencies.items():
+            require_int(f"instruction.latency.{op}", cycles, 0)

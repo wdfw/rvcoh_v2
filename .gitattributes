@@ -1,0 +1,7 @@
+# Normalize text for Windows and Linux contributors.
+* text=auto eol=lf
+
+*.elf binary
+*.o binary
+*.png binary
+*.pdf binary

@@ -1,0 +1,2 @@
+add=-23 sub=-35 mul=-174 div=-4 rem=-5
+and=5 or=63 xor=58 left=212 right=26

@@ -1,0 +1,3 @@
+text=cache simulator
+length=15 equal=1 count_a=2
+reverse=rotalumis ehcac

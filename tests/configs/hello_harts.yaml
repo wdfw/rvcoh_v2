@@ -1,0 +1,8 @@
+system:
+  num_cores: 2
+cache:
+  lookup_latency: 0
+  snoop_latency: 0
+bus:
+  request_latency: 1
+  response_latency: 0

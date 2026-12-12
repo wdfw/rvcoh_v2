@@ -1,0 +1,148 @@
+# Real-reference latency preset (not a cycle-accurate model of a complete chip).
+# Load with the launcher's Config / Load YAML. No paths/config envelope is needed.
+# Does not replace default_settings.yaml or last_settings.yaml.
+#
+# CPU reference: SiFive E34 Core Complex Manual 21G1.01.00,
+# E3 pipeline, section 3.3 / Table 6 (printed pp. 26-27, PDF pp. 28-29):
+# https://www.starfivetech.com/uploads/e34_core_complex_manual_21G1.pdf#page=29
+#   Most integer ALU ops: 1 cycle; MUL*: 3; DIV*/REM*: 3..35.
+#   Use 35 for division/remainder because this simulator has fixed per-op timing.
+#   Reference word load: 2 cycles; byte/halfword load: 3.
+#   Map to execute 1/2 plus cache lookup 1, avoiding double counting.
+#   These are result latencies, not throughput or full pipeline drain times.
+#   Only E3 pipeline timings are borrowed: this E34 configuration has DTIM,
+#   not an L1 D-cache (section 3.4), and is NOT an MSI/MESI/MOESI reference.
+#   lookup_latency=1 is a model mapping, not a measured E34 cache access.
+#   snoop_latency=1 assumes one local tag/state-processing cycle, borrowing
+#   the lookup budget. It is an UNCALIBRATED model assumption, not an E34
+#   snoop timing. All caches share this value and snoop in parallel; even
+#   misses pay it. No peers means zero. Dirty writeback is charged separately.
+#
+# Memory reference: Kingston KVR16N11/8 DDR3-1600 CL11 (2021 datasheet, page 1):
+# https://www.kingston.com/dataSheets/KVR16N11_8.pdf
+#   DDR clock 800 MHz -> tCK=1.25 ns, timing 11-11-11.
+#   Assumed comparison CPU clock: 1 GHz -> 1 ns per simulated cycle.
+#   Eligible precharge + activate + read: (11+11+11)*1.25 = 41.25 ns.
+#   Add one full BL8 burst budget: 8 / 1600 MT/s = 5 ns.
+#   ceil((41.25+5)/1) = 47 cycles per DMEM read.
+#   This is a derived READ scenario, NOT measured CPU-to-DRAM latency or a
+#   universal worst case. No controller/PHY, refresh, queueing or tRAS wait.
+#   Write latency is also set to 47 as an uncalibrated placeholder, NOT a
+#   derived DDR write timing. AMO uses read + write (94). All sizes pay the
+#   same per-direction delay; no DDR row/burst timing model is implemented.
+#
+# Bus reference: AMD AXI Interconnect PG059 v2.1, Latency sections:
+# https://docs.amd.com/r/en-US/pg059-axi-interconnect/AXI-Crossbar
+# https://www.xilinx.com/support/documents/ip_documentation/axi_interconnect/v2_1/pg059-axi-interconnect.pdf#page=18
+#   AW/AR forward propagation: 2 aclk cycles without arbitration blockers.
+#   R/B return propagation: 1 or 2 aclk cycles. Use the steady-traffic
+#   1-cycle case; idle followed by re-arbitration can add another cycle,
+#   which this fixed-delay preset does not model.
+#   Each FULLY_REGISTERED slice adds 1 cycle on each applicable channel.
+#   Three derived configurations (not three measured chips), with matching
+#   slices on outbound request and returning response channels:
+#     Slices per direction       request       response
+#     0 (no slice)               2             1
+#     1                         2+1           1+1
+#     2 (one at each end)        2+1+1         1+1+1
+#   Equal-weight means: request=(2+3+4)/3=3; response=(1+2+3)/3=2.
+#   Assume bus/core clocks are equal; this is cycle scaling, not a claim that
+#   the referenced FPGA interconnect runs at the 1 GHz comparison CPU clock.
+#   These are control/return path budgets, not full AXI transaction timings.
+#   W-channel/burst serialization, contention and clock/width conversion are
+#   omitted. Applying these delays to coherent traffic is a model assumption;
+#   AXI PG059 does not supply MSI/MESI/MOESI snoop timing. Snoop, line-reservation
+#   and DMEM waits remain separate. Writes/Upgrades also pay response for ack.
+# Store/branch/FENCE/ECALL/atomic execute=1 are simplified baseline costs.
+# Atomic cache/bus/memory waits are added by the simulator, not encoded twice.
+# Correct branch prediction is assumed; no misprediction penalty is modelled.
+# Geometry, addresses, capacities and protocol below retain the UI defaults;
+# they are not claimed as the specifications of either reference device.
+system:
+  num_cores: 1
+  max_cycles: null
+  use_cache: true
+  protocol: MSI
+imem:
+  base_address: 0
+  size: 16KiB
+dmem:
+  base_address: 2147483648
+  size: 64KiB
+  read_latency: 47  # Derived DDR3 row-conflict read + BL8; see notes above.
+  write_latency: 47  # Placeholder, not a measured/derived DDR write latency.
+  stack_size: 1KiB
+cache:
+  capacity_bytes: 1KiB
+  line_size_bytes: 2^4
+  associativity: 2
+  lookup_latency: 1  # Model mapping: LW execute 1 + lookup 1 = 2 cycles.
+  snoop_latency: 1  # Assumed local tag/state cost, not a measured hardware value.
+  seed: 0
+  replacement: LRU
+bus:
+  request_latency: 3  # Mean of the three PG059-derived request paths: (2+3+4)/3.
+  response_latency: 2  # Mean of steady-return paths: (1+2+3)/3; see assumptions.
+  seed: 0
+display:
+  address_format: 08x
+instruction:
+  latency:
+    LUI: 1
+    AUIPC: 1
+    JAL: 1
+    JALR: 1
+    BEQ: 1
+    BNE: 1
+    BLT: 1
+    BGE: 1
+    BLTU: 1
+    BGEU: 1
+    LB: 2
+    LH: 2
+    LW: 1
+    LBU: 2
+    LHU: 2
+    SB: 1
+    SH: 1
+    SW: 1
+    ADDI: 1
+    SLTI: 1
+    SLTIU: 1
+    XORI: 1
+    ORI: 1
+    ANDI: 1
+    SLLI: 1
+    SRLI: 1
+    SRAI: 1
+    ADD: 1
+    SUB: 1
+    SLL: 1
+    SLT: 1
+    SLTU: 1
+    XOR: 1
+    SRL: 1
+    SRA: 1
+    OR: 1
+    AND: 1
+    MUL: 3
+    MULH: 3
+    MULHSU: 3
+    MULHU: 3
+    DIV: 35
+    DIVU: 35
+    REM: 35
+    REMU: 35
+    FENCE: 1
+    ECALL: 1
+    LR.W: 1
+    SC.W: 1
+    AMOSWAP.W: 1
+    AMOADD.W: 1
+    AMOXOR.W: 1
+    AMOAND.W: 1
+    AMOOR.W: 1
+    AMOMIN.W: 1
+    AMOMAX.W: 1
+    AMOMINU.W: 1
+    AMOMAXU.W: 1

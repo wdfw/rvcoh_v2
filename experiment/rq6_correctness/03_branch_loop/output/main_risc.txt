@@ -1,0 +1,1 @@
+sum=210 even=10 odd=10 multiples3=63

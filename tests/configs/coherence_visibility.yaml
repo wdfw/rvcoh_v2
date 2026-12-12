@@ -1,0 +1,18 @@
+system:
+  num_cores: 2
+  use_cache: true
+  protocol: NONE
+  max_cycles: 100000
+cache:
+  capacity_bytes: 1KiB
+  line_size_bytes: 2^4
+  associativity: 2
+  lookup_latency: 0
+  snoop_latency: 0
+  seed: 0
+bus:
+  request_latency: 1
+  response_latency: 0
+dmem:
+  read_latency: 20
+  write_latency: 20

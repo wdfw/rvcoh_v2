@@ -1,0 +1,27 @@
+system:
+  num_cores: 1
+  max_cycles: 1000000
+  use_cache: true
+  protocol: MSI
+  keeping_event: 0
+imem:
+  base_address: 0x00000000
+  size: 16KiB
+dmem:
+  base_address: 0x80000000
+  size: 64KiB
+  read_latency: 20
+  write_latency: 20
+  stack_size: 4KiB
+cache:
+  capacity_bytes: 1KiB
+  line_size_bytes: 2^4
+  associativity: 2
+  lookup_latency: 0
+  snoop_latency: 0
+  seed: 0
+  replacement: LRU
+bus:
+  request_latency: 1
+  response_latency: 0
+  seed: 0

@@ -1,0 +1,89 @@
+# rvcoh_wdfw 完整設定；原版 rvcoh 請使用 config_rvcoh.yaml
+system:
+  num_cores: 2 # Hart 數量
+  protocol: MSI # NONE／MSI／MESI／MOESI
+  use_cache: true # 是否啟用每核 Cache
+  max_cycles: 10000 # 執行 cycle 上限；null 表示不限
+imem:
+  base_address: 0x00000000 # IMEM 起始位址，須符合 ELF 配置
+  size: '16KiB' # IMEM 容量
+dmem:
+  base_address: 0x80000000 # DMEM 起始位址，須符合 ELF 配置
+  size: '64KiB' # DMEM 容量
+  read_latency: 6 # 每筆 DMEM request 的延遲 cycles
+  write_latency: 6 # 每筆 DMEM request 的延遲 cycles
+  stack_size: '1KiB' # 每個 Hart 的 stack 容量
+l1d:
+  size: '2^9' # 每核 Cache 容量，512 bytes
+  line_size: '2^2' # 每條 cache line，4 bytes
+  assoc: 32 # 每個 set 的 way 數，共 4 sets
+  lookup_latency: 0 # Cache lookup 延遲 cycles
+  snoop_latency: 0
+  replacement: LRU # LRU／RANDOM
+  seed: 0 # Random replacement 的 seed，LRU 不使用
+bus:
+  request_latency: 1 # 每筆 Bus request 的傳輸延遲 cycles
+  response_latency: 0
+  seed: 0 # 預留仲裁 seed，目前不影響仲裁順序
+display:
+  address_format: '08x' # address 顯示為 8 位十六進位，補零
+instruction:
+  latency: # 各指令 Execute 延遲 cycles，不包含 Cache／Bus／DMEM 等待
+    LUI: 1 # 載入 upper immediate
+    AUIPC: 1 # PC 加 upper immediate
+    JAL: 1 # 直接跳躍並保存返回位址
+    JALR: 1 # 間接跳躍並保存返回位址
+    BEQ: 1 # 相等分支
+    BNE: 1 # 不相等分支
+    BLT: 1 # signed 小於分支
+    BGE: 1 # signed 大於等於分支
+    BLTU: 1 # unsigned 小於分支
+    BGEU: 1 # unsigned 大於等於分支
+    LB: 1 # signed byte load
+    LH: 1 # signed halfword load
+    LW: 1 # word load
+    LBU: 1 # unsigned byte load
+    LHU: 1 # unsigned halfword load
+    SB: 1 # byte store
+    SH: 1 # halfword store
+    SW: 1 # word store
+    ADDI: 1 # immediate 加法
+    SLTI: 1 # signed immediate 比較
+    SLTIU: 1 # unsigned immediate 比較
+    XORI: 1 # immediate XOR
+    ORI: 1 # immediate OR
+    ANDI: 1 # immediate AND
+    SLLI: 1 # immediate 邏輯左移
+    SRLI: 1 # immediate 邏輯右移
+    SRAI: 1 # immediate 算術右移
+    ADD: 1 # register 加法
+    SUB: 1 # register 減法
+    SLL: 1 # register 邏輯左移
+    SLT: 1 # signed register 比較
+    SLTU: 1 # unsigned register 比較
+    XOR: 1 # register XOR
+    SRL: 1 # register 邏輯右移
+    SRA: 1 # register 算術右移
+    OR: 1 # register OR
+    AND: 1 # register AND
+    MUL: 1 # 乘積低位
+    MULH: 1 # signed 乘積高位
+    MULHSU: 1 # signed 與 unsigned 乘積高位
+    MULHU: 1 # unsigned 乘積高位
+    DIV: 1 # signed 除法
+    DIVU: 1 # unsigned 除法
+    REM: 1 # signed 餘數
+    REMU: 1 # unsigned 餘數
+    FENCE: 1 # 記憶體操作排序
+    ECALL: 1 # 環境呼叫
+    LR.W: 1 # load reserved
+    SC.W: 1 # store conditional
+    AMOSWAP.W: 1 # atomic 交換
+    AMOADD.W: 1 # atomic 加法
+    AMOXOR.W: 1 # atomic XOR
+    AMOAND.W: 1 # atomic AND
+    AMOOR.W: 1 # atomic OR
+    AMOMIN.W: 1 # atomic signed 最小值
+    AMOMAX.W: 1 # atomic signed 最大值
+    AMOMINU.W: 1 # atomic unsigned 最小值
+    AMOMAXU.W: 1 # atomic unsigned 最大值

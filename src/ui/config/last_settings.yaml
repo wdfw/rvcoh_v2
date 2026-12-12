@@ -1,0 +1,101 @@
+paths:
+  program: /mnt/d/RISC Emulator/rvoch-v2/example/matmul/main.c
+  config: /mnt/d/RISC Emulator/rvoch-v2/example/matmul/config.yaml
+  output: /mnt/d/RISC Emulator/rvoch-v2/example/matmul/build
+  python: /usr/bin/python3
+  cc: /usr/bin/riscv64-unknown-elf-gcc
+  objdump: /usr/bin/riscv64-unknown-elf-objdump
+  include: /mnt/d/RISC Emulator/rvoch-v2/.toolchains/picolibc/usr/lib/picolibc/riscv64-unknown-elf/include
+  libc: /mnt/d/RISC Emulator/rvoch-v2/.toolchains/picolibc/usr/lib/picolibc/riscv64-unknown-elf/lib/rv32im/ilp32/libc.a
+  linker: ''
+  startup: ''
+  copyright: /mnt/d/RISC Emulator/rvoch-v2/.toolchains/picolibc/usr/share/doc/picolibc-riscv64-unknown-elf/copyright
+config:
+  system:
+    num_cores: 1
+    max_cycles: null
+    use_cache: true
+    protocol: MSI
+  imem:
+    base_address: 0x00000000
+    size: 16KiB
+  dmem:
+    base_address: 0x80000000
+    size: 64KiB
+    read_latency: 20
+    write_latency: 20
+    stack_size: 1KiB
+  cache:
+    capacity_bytes: 1KiB
+    line_size_bytes: 16B
+    associativity: 2
+    lookup_latency: 0
+    snoop_latency: 0
+    seed: 0
+    replacement: LRU
+  bus:
+    request_latency: 1
+    response_latency: 0
+    seed: 0
+  display:
+    address_format: 08x
+  instruction:
+    latency:
+      LUI: 1
+      AUIPC: 1
+      JAL: 1
+      JALR: 1
+      BEQ: 1
+      BNE: 1
+      BLT: 1
+      BGE: 1
+      BLTU: 1
+      BGEU: 1
+      LB: 1
+      LH: 1
+      LW: 1
+      LBU: 1
+      LHU: 1
+      SB: 1
+      SH: 1
+      SW: 1
+      ADDI: 1
+      SLTI: 1
+      SLTIU: 1
+      XORI: 1
+      ORI: 1
+      ANDI: 1
+      SLLI: 1
+      SRLI: 1
+      SRAI: 1
+      ADD: 1
+      SUB: 1
+      SLL: 1
+      SLT: 1
+      SLTU: 1
+      XOR: 1
+      SRL: 1
+      SRA: 1
+      OR: 1
+      AND: 1
+      MUL: 1
+      MULH: 1
+      MULHSU: 1
+      MULHU: 1
+      DIV: 1
+      DIVU: 1
+      REM: 1
+      REMU: 1
+      FENCE: 1
+      ECALL: 1
+      LR.W: 1
+      SC.W: 1
+      AMOSWAP.W: 1
+      AMOADD.W: 1
+      AMOXOR.W: 1
+      AMOAND.W: 1
+      AMOOR.W: 1
+      AMOMIN.W: 1
+      AMOMAX.W: 1
+      AMOMINU.W: 1
+      AMOMAXU.W: 1
