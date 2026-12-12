@@ -1,9 +1,0 @@
-# Normalize line endings to LF for everyone (Windows collaborators included).
-* text=auto eol=lf
-
-# Compiled programs are committed; never diff or merge them as text.
-# On conflict: rebase, then rerun `python tools/build_programs.py`.
-*.elf binary
-*.o binary
-*.png binary
-*.pdf binary
