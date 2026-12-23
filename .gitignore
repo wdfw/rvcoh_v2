@@ -30,8 +30,10 @@ coverage.xml
 /dist/
 .compile-*/
 
-# Per-user UI state; keep default_settings.yaml and real_settings.yaml tracked
-# /src/ui/config/last_settings.yaml
+# Only shared UI settings belong in version control.
+/src/ui/config/*
+!/src/ui/config/default_settings.yaml
+!/src/ui/config/real_settings.yaml
 
 # Local secrets; allow a shareable example file
 .env
