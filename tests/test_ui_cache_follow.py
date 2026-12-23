@@ -48,7 +48,7 @@ def draw_panel(app, canvas, task):
     surface, fonts = canvas
     panel = app.cache_panels[0]
     rect = pygame.Rect(0, 0, 760, 240)
-    panel.draw(surface, fonts, rect, task, False, True)
+    panel.draw(surface, fonts, rect, task, True)
     return panel.visible_rows(rect)
 
 
@@ -71,11 +71,13 @@ def test_follow_matching_way_and_snoop_changes(app, canvas):
     panel = app.cache_panels[0]
     tag, _, _ = panel.cache.decode_address(DMEM_BASE + 24 * 16)
     line = panel.cache.sets[24][1]
+    panel.cache.before_line_update(line)
     line.tag, line.coherence_state = tag, CacheState.SHARED
     panel.remember()
     count = draw_panel(app, canvas, request(24))
     assert panel.offset <= 49 < panel.offset + count
     line = panel.cache.sets[3][1]
+    panel.cache.before_line_update(line)
     line.coherence_state = CacheState.SHARED
     draw_panel(app, canvas, None)
     assert panel.offset <= 7 < panel.offset + count
@@ -128,12 +130,13 @@ def test_valid_filter_and_small_viewport_remain_in_bounds(app, canvas):
     draw_panel(app, canvas, request(24))
     assert panel.offset == 0 and panel.rows() == []
     line = panel.cache.sets[24][1]
+    panel.cache.before_line_update(line)
     line.coherence_state = CacheState.SHARED
     draw_panel(app, canvas, request(24))
     assert panel.offset == 0 and len(panel.rows()) == 1
     panel.valid_only = False
     surface, fonts = canvas
-    panel.draw(surface, fonts, pygame.Rect(0, 0, 160, 60), request(31), False, True)
+    panel.draw(surface, fonts, pygame.Rect(0, 0, 160, 60), request(31), True)
     assert panel.offset == 62
 
 

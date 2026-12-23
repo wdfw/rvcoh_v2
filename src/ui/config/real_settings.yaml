@@ -59,6 +59,7 @@
 # Geometry, addresses, capacities and protocol below retain the UI defaults;
 # they are not claimed as the specifications of either reference device.
 system:
+  seed: 0
   num_cores: 1
   max_cycles: null
   use_cache: true
@@ -78,12 +79,10 @@ cache:
   associativity: 2
   lookup_latency: 1  # Model mapping: LW execute 1 + lookup 1 = 2 cycles.
   snoop_latency: 1  # Assumed local tag/state cost, not a measured hardware value.
-  seed: 0
   replacement: LRU
 bus:
   request_latency: 3  # Mean of the three PG059-derived request paths: (2+3+4)/3.
   response_latency: 2  # Mean of steady-return paths: (1+2+3)/3; see assumptions.
-  seed: 0
 display:
   address_format: 08x
 instruction:

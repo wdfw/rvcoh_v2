@@ -29,7 +29,7 @@ def main():
             if app.system.finished:
                 break
         assert app.system.finished
-        assert app.system.console.lines == [(0, b"Hello world")]
+        assert app.system.console.output_lines == [(0, b"Hello world")]
         observed.append(app.system.cycle)
         # Exercise the real window loop and pygame.quit, then return to Launcher.
         pygame.event.post(pygame.event.Event(pygame.QUIT))

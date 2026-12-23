@@ -20,9 +20,9 @@ from src.core.hart_stage import HartStage
 from src.core.instruction import Instruction
 from src.core.memory_port import MemoryPort
 from src.cpu.alu import signed
-from src.cpu.console import Console
 from src.cpu.decoder import decode as decode_instruction
 from src.cpu.execute import execute as execute_instruction
+from src.io.console import Console
 from src.memory.memory import InstructionMemory
 
 
@@ -56,7 +56,7 @@ class Hart:
         self.exit_code: int | None = None
         self.current_instruction: Instruction | None = None  # 保留最近解碼的指令，直到下次 fetch
         self.stage = HartStage.IDLE
-        self.console.reset(self.hart_id)
+        self.console.reset_hart(self.hart_id)
         self.write_reg(SP_REG, self.config.stack_pointer)
         self.write_reg(A0_REG, self.hart_id)
         self.write_reg(A1_REG, self.config.num_cores)
@@ -116,6 +116,15 @@ class Hart:
                     result.value = signed(value, size * 8) if op in ("LB", "LH") else value
                 else:
                     yield from self.memory_port.request_write(result.address, result.value, size)
+            elif result.stdin_size is not None:
+                data = yield from self.console.read_input(self.hart_id, result.stdin_size)
+                # Byte writes handle unaligned buffers and cache-line boundaries,
+                # retaining the issuing Hart's normal coherence and timing rules.
+                for offset, byte in enumerate(data):
+                    yield from self.memory_port.request_write(
+                        result.stdin_address + offset, byte, 1
+                    )
+                result.stdin_count = len(data)
             elif result.stdout_size is not None:
                 result.stdout_data = (
                     self.memory_port.peek(result.stdout_address, result.stdout_size, read_byte=True)
@@ -131,12 +140,14 @@ class Hart:
         if result.instruction.rd is not None:
             self.write_reg(result.instruction.rd, result.value)
         if result.stdout_data is not None:
-            self.console.write(self.hart_id, result.stdout_data)
+            self.console.write_output(self.hart_id, result.stdout_data)
             self.write_reg(A0_REG, len(result.stdout_data))
+        if result.stdin_count is not None:
+            self.write_reg(A0_REG, result.stdin_count)
         if result.exit_code is not None:
             self.exited = True
             self.exit_code = result.exit_code
-            self.console.flush(self.hart_id)
+            self.console.flush_output(self.hart_id)
         self.pc = result.next_pc
 
     def step(self) -> Generator[Event, None, ExecutionResult | None]:

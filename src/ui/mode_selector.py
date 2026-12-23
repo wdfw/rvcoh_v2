@@ -6,6 +6,7 @@ from src.ui.theme import BORDER, DIM_TEXT, HIGHLIGHT, PANEL, TEXT, draw_panel, d
 
 MODES = ("No cache", "Cache", "MSI", "MESI", "MOESI")
 ROW_HEIGHT = 28  # 每個選項的高度
+ARROW_WIDTH = 26
 
 
 def current_mode(config) -> str:
@@ -19,6 +20,15 @@ class ModeSelector:
         self.button = pygame.Rect(170, 12, 210, ROW_HEIGHT)
         self.opened = False
         self.selected = 0
+
+    @property
+    def arrow_button(self):
+        return pygame.Rect(
+            self.button.right - ARROW_WIDTH - 2,
+            self.button.top + 2,
+            ARROW_WIDTH,
+            self.button.height - 4,
+        )
 
     def toggle(self, current: str):
         self.opened = not self.opened
@@ -57,15 +67,19 @@ class ModeSelector:
 
     def draw(self, surface, fonts, current: str, enabled: bool):
         draw_panel(surface, self.button, selected=enabled)
-        label = f"{current}  {'[P] v' if enabled else '[locked]'}"
+        arrow = self.arrow_button
+        pygame.draw.rect(surface, BORDER, arrow)
+        label = current if enabled else f"{current}  [locked]"
         draw_text(
             surface,
             fonts.text,
             label,
             self.button.move(8, 4).topleft,
             TEXT if enabled else DIM_TEXT,
-            self.button.width - 16,
+            arrow.left - self.button.left - 16,
         )
+        glyph = fonts.text.render("v", True, TEXT if enabled else DIM_TEXT)
+        surface.blit(glyph, glyph.get_rect(center=arrow.center))
         if not self.opened or not enabled:
             return
         for index, mode in enumerate(MODES):

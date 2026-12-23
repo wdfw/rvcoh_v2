@@ -1,7 +1,4 @@
-# Python environments and locally installed toolchains
-.venv/
-.venv-wsl/
-venv/
+# Locally installed toolchains
 /.toolchains/
 
 # Python bytecode, test/lint caches and coverage reports
@@ -48,6 +45,8 @@ Desktop.ini
 *.swp
 *.swo
 *~
-
+tools/*
+!tools/__init__.py
+!tools/capture_docs.py
 # Do not globally ignore .c, .S, .ld, .yaml, .csv or .png:
 # Source files outside the excluded directories remain eligible for version control.

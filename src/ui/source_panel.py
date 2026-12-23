@@ -119,13 +119,34 @@ class SourcePanel:
             x, y = rect.x + PADDING, rect.y + PADDING
             width = max(0, rect.w - 2 * PADDING)
             title = "Assembly" if self.show_assembly else "Code"
-            help_text = f"{title} [Shift+C]toggle [↑↓]scroll [←→]page [Home]PC"
-            draw_text(surface, fonts.small, help_text, (x, y), width=width)
-            content = pygame.Rect(x, y + 24, width, max(0, rect.bottom - PADDING - y - 24))
+            if self.show_assembly:
+                self.disassembly.sync()
+            following = self.disassembly.follow_pc if self.show_assembly else self.follow_pc
+            draw_text(surface, fonts.small, title, (x, y), width=width)
+            draw_text(
+                surface,
+                fonts.small,
+                f"follow: {'H' + str(self.hart.hart_id) if following else 'off'}",
+                (x, y + LINE_HEIGHT),
+                DIM_TEXT,
+                width,
+            )
+            footer_y = rect.bottom - PADDING - LINE_HEIGHT
+            content = pygame.Rect(
+                x, y + 2 * LINE_HEIGHT, width, max(0, footer_y - y - 2 * LINE_HEIGHT)
+            )
             self.rows = max(0, (content.h - LINE_HEIGHT) // LINE_HEIGHT)
             lines = self.files.read(self.path) if self.path else None
             self.position.resize(self.rows, len(lines or []))
             self._draw_content(surface, fonts, content)
+            draw_text(
+                surface,
+                fonts.small,
+                "[Shift+C]toggle [↑↓]scroll [←→]page [Home]PC",
+                (x, footer_y),
+                DIM_TEXT,
+                width,
+            )
         finally:
             surface.set_clip(clip)
 

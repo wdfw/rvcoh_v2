@@ -3,6 +3,7 @@
 import pygame
 import pytest
 
+from src.ui.goto_control import GOTO_HEIGHT
 from src.ui.memory_panel import MemoryPanel
 from src.ui.theme import LINE_HEIGHT, PADDING, Fonts
 from tests.test_system import EXIT, make_system
@@ -11,10 +12,10 @@ from tests.test_system import EXIT, make_system
 @pytest.mark.parametrize(
     "width,height,columns,rows",
     [
-        (760, 480, 2, 22),
-        (1280, 720, 4, 35),
-        (300, 300, 1, 12),
-        (1600, 900, 5, 45),
+        (760, 480, 2, 19),
+        (1280, 720, 4, 32),
+        (300, 300, 1, 9),
+        (1600, 900, 5, 42),
         (100, 50, 1, 1),
     ],
 )
@@ -67,12 +68,14 @@ def test_drawing_uses_last_available_row_and_all_columns(monkeypatch):
     calls = []
     monkeypatch.setattr(panel, "_draw_word", lambda *args: calls.append((args[2], args[3])))
     try:
-        panel.draw(surface, Fonts(), surface.get_rect(), False)
-        assert len(calls) == panel.words_per_page == 44
+        panel.draw(surface, Fonts(), surface.get_rect())
+        assert len(calls) == panel.words_per_page == 38
         assert len({x for x, _ in calls}) == panel.columns
         bottom = max(y for _, y in calls) + LINE_HEIGHT
-        assert 0 <= surface.get_height() - PADDING - bottom < LINE_HEIGHT
-        assert panel.page_count == (len(panel.system.dmem) + 175) // 176
+        assert (
+            0 <= surface.get_height() - PADDING - GOTO_HEIGHT - LINE_HEIGHT - bottom < LINE_HEIGHT
+        )
+        assert panel.page_count == (len(panel.system.dmem) + 151) // 152
         assert memory_panel.MIN_COLUMN_WIDTH == 280
     finally:
         pygame.quit()

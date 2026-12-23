@@ -38,7 +38,7 @@ def test_reader_observes_update_and_reset_replays(protocol):
         assert system.finished and not system.failed
         assert [hart.exit_code for hart in system.harts] == [0, 0]
         assert not pending_events(system)
-        assert sorted(system.console.drain_lines()) == [
+        assert sorted(system.console.take_output_lines()) == [
             (0, b"writer=1234"),
             (1, f"before=0 after={expected}".encode()),
         ]

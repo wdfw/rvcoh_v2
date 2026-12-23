@@ -44,10 +44,12 @@ class CoherentCache(Cache):
                     self.bus.release_lines(addresses)
 
     def mark_dirty(self, line: CoherentCacheLine) -> None:
+        self.before_line_update(line)
         line.coherence_state = CacheState.MODIFIED
 
     def mark_clean(self, line: CoherentCacheLine) -> None:
         # 寫回後保留 Shared；不額外探測是否可升為 Exclusive。
+        self.before_line_update(line)
         line.coherence_state = CacheState.SHARED
 
     def resolve_access(
@@ -97,6 +99,7 @@ class CoherentCache(Cache):
             yield from self.write_back_line(set_index, victim_line)
         tag, _, block_offset = self.decode_address(address)
         response = yield from self.bus.request_line(self, address - block_offset, transaction)
+        self.before_line_update(victim_line)
         if response.data is not None:
             victim_line.data[:] = response.data
         victim_line.tag = tag

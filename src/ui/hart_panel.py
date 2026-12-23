@@ -2,6 +2,7 @@
 
 from src.config import DISPLAY_CONFIG
 from src.config.hart import INSTRUCTION_SIZE, MEMORY_WIDTHS, REGISTER_ABI_NAMES
+from src.core.event import EventComponent
 from src.core.hart_stage import HartStage
 from src.cpu.decoder import decode
 from src.ui.hart_status import event_status, hart_status, status_color
@@ -14,6 +15,7 @@ from src.ui.theme import (
     draw_panel,
     draw_text,
     format_word,
+    hart_color,
 )
 
 STAGES = (  # sequential Hart 的五階段，不代表五條指令同時執行
@@ -78,7 +80,6 @@ def draw_hart(
     previous,
     transaction,
     cycle,
-    decimal,
     selected=False,
 ):
     draw_panel(surface, rect, selected)
@@ -89,7 +90,7 @@ def draw_hart(
     try:
         _draw_heading(surface, fonts, x, y, width, hart, transaction)
         y += 24 + LINE_HEIGHT
-        _draw_registers(surface, fonts, x, y, width, hart, previous, decimal)
+        _draw_registers(surface, fonts, x, y, width, hart, previous)
         y += 8 * LINE_HEIGHT
         _draw_flow(surface, fonts, x, y, width, hart, transaction, cycle)
     finally:
@@ -100,7 +101,7 @@ def draw_summary(surface, fonts, rect, hart, image):
     draw_panel(surface, rect)
     x, y = rect.left + PADDING, rect.top + PADDING
     status = hart_status(hart)
-    draw_text(surface, fonts.text, f"H{hart.hart_id}", (x, y))
+    draw_text(surface, fonts.text, f"H{hart.hart_id}", (x, y), hart_color(hart.hart_id))
     draw_text(surface, fonts.text, status, (x + 50, y), status_color(status), 150)
     text = f"PC {DISPLAY_CONFIG.format_address(hart.pc)}"
     if hart.exited:
@@ -112,7 +113,7 @@ def draw_summary(surface, fonts, rect, hart, image):
 
 
 def _draw_heading(surface, fonts, x, y, width, hart, transaction):
-    draw_text(surface, fonts.title, f"HART {hart.hart_id}", (x, y))
+    draw_text(surface, fonts.title, f"HART {hart.hart_id}", (x, y), hart_color(hart.hart_id))
     status = hart_status(hart)
     draw_text(surface, fonts.text, status, (x + 108, y + 2), status_color(status))
     y += 24
@@ -127,12 +128,12 @@ def _draw_heading(surface, fonts, x, y, width, hart, transaction):
     )
 
 
-def _draw_registers(surface, fonts, x, y, width, hart, previous, decimal):
+def _draw_registers(surface, fonts, x, y, width, hart, previous):
     for index, name in enumerate(REGISTER_ABI_NAMES):
         column, row = divmod(index, 8)
         value = hart.read_reg(index)
         color = HIGHLIGHT if value != previous[index] else TEXT
-        text = f"{name:>4} {format_word(value, decimal)}"
+        text = f"{name:>4} {format_word(value)}"
         draw_text(
             surface,
             fonts.small,
@@ -157,12 +158,20 @@ def _draw_flow(surface, fonts, x, y, width, hart, transaction, cycle):
     else:
         event = transaction.events[-1]
         remaining = max(0, event.start_cycle + event.required_cycles - cycle)
-        text = f"{event_status(event)}  remaining={remaining} cycles"
+        text = (
+            "STDIN / WAIT  input in Terminal"
+            if event.component is EventComponent.CONSOLE
+            else f"{event_status(event)}  remaining={remaining} cycles"
+        )
     draw_text(surface, fonts.small, text, (x, y), width=width)
     if transaction is not None:
         event = transaction.events[-1]
         text = (
-            f"address={DISPLAY_CONFIG.format_address(event.address)} "
-            f" start={event.start_cycle}  delay={event.required_cycles}"
+            f"Wait event start={event.start_cycle}  delay={event.required_cycles}"
+            if event.component is EventComponent.CONSOLE
+            else (
+                f"address={DISPLAY_CONFIG.format_address(event.address)} "
+                f" start={event.start_cycle}  delay={event.required_cycles}"
+            )
         )
         draw_text(surface, fonts.small, text, (x, y + LINE_HEIGHT), DIM_TEXT, width)

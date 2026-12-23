@@ -13,8 +13,9 @@ from src.system import System
 from src.ui import cache_panel, memory_panel
 from src.ui.app import App
 from src.ui.cache_panel import CachePanel, line_state
+from src.ui.goto_control import GOTO_HEIGHT
 from src.ui.memory_panel import MemoryPanel
-from src.ui.theme import TEXT, WINDOW_SIZE, Fonts, memory_word
+from src.ui.theme import TEXT, WINDOW_SIZE, Fonts, format_word
 from tests.helpers import run_task
 from tests.program_paths import fixture_config
 from tests.test_system import EXIT, LOAD, NOP, STORE, make_system
@@ -37,7 +38,7 @@ def test_cache_heading_uses_byte_units(canvas, monkeypatch):
     panel = CachePanel(cache, {})
     texts = []
     monkeypatch.setattr(cache_panel, "draw_text", lambda *a, **kw: texts.append(a[2]))
-    panel.draw(surface, fonts, surface.get_rect(), None, False, False)
+    panel.draw(surface, fonts, surface.get_rect(), None, False)
     config = cache.config
     assert texts[0] == (
         f"H0 L1 D$ {config.capacity_bytes} Byte / "
@@ -95,7 +96,7 @@ def test_observation_does_not_change_execution(canvas, mode, replacement):
 
 @pytest.mark.parametrize("line_size,assoc", [(4, 1), (16, 2), (64, 4)])
 @pytest.mark.parametrize("cores", [1, 2, 3, 4])
-def test_geometry_all_core_counts_and_hex_decimal(canvas, line_size, assoc, cores):
+def test_geometry_all_core_counts_in_hex(canvas, line_size, assoc, cores):
     surface, fonts = canvas
     base = coherent_system([LOAD, *EXIT], cores=cores)
     config = replace(
@@ -108,12 +109,9 @@ def test_geometry_all_core_counts_and_hex_decimal(canvas, line_size, assoc, core
         run_task(cache.request_write(DMEM_BASE, 0x80000000, 4))
     for selected in range(cores):
         app.select(selected)
-        for decimal in (False, True):
-            app.hart_decimal[selected] = decimal
-            app.memory_decimal = decimal
-            before = storage_snapshot(system)
-            app.draw(surface, fonts)
-            assert storage_snapshot(system) == before
+        before = storage_snapshot(system)
+        app.draw(surface, fonts)
+        assert storage_snapshot(system) == before
     panel = app.cache_panels[-1]
     rows = panel.visible_rows(app.workspace.cells(app.workspace.layout.focused)[1])
     app.handle_key(pygame.K_RIGHT)
@@ -133,7 +131,7 @@ def test_memory_panel_reads_dmem_only_without_cache_mutation():
     peer.data[:] = b"c" * 16
     before = storage_snapshot(system)
     panel = MemoryPanel(system)
-    panel.resize(pygame.Rect(0, 0, 960, 150))
+    panel.resize(pygame.Rect(0, 0, 960, 168 + GOTO_HEIGHT))
     rows = panel.rows()
     assert rows[0] == (DMEM_BASE, 0x03020100, "")
     assert rows[4] == (DMEM_BASE + 16, 0x13121110, "")
@@ -160,12 +158,13 @@ def test_cache_filter_invalidation_scroll_and_snapshot(canvas, monkeypatch):
     panel = CachePanel(system.caches[0], {})
     panel.valid_only = True
     panel.remember()
+    panel.cache.before_line_update(line)
     line.coherence_state = CacheState.INVALID
     assert len(panel.rows()) == 1 and panel.changed(0, 0, line)
     texts = []
     monkeypatch.setattr(cache_panel, "draw_text", lambda *args, **kwargs: texts.append(args[2]))
     rect = pygame.Rect(6, 400, 480, 200)
-    panel.draw(surface, fonts, rect, None, False, True)
+    panel.draw(surface, fonts, rect, None, True)
     assert "I!" in texts and "0000002a" in texts
     panel.remember()
     assert panel.rows() == []
@@ -186,7 +185,7 @@ def test_memory_paging_symbols_nondefault_base_and_keys():
     system.image.symbols.update(counter=0x90000040, _end=0x90000050)
     app = App(system)
     panel = app.memory_panel
-    panel.resize(pygame.Rect(0, 0, 960, 150))
+    panel.resize(pygame.Rect(0, 0, 960, 186 + GOTO_HEIGHT))  # Includes legend and navigation.
     assert panel.page == 1 and panel.page_count == 3
     assert panel.rows()[0][2] == "counter"
     panel.change_page(1)
@@ -203,16 +202,16 @@ def test_memory_paging_symbols_nondefault_base_and_keys():
     assert panel.page == 1
 
 
-def test_memory_has_no_hart_view_and_shows_full_signed_values(canvas, monkeypatch):
+def test_memory_has_no_hart_view_and_shows_full_hex_values(canvas, monkeypatch):
     surface, fonts = canvas
     system = coherent_system(EXIT)
     system.dmem.write(DMEM_BASE, 0x80000000, 4)
     calls = []
     monkeypatch.setattr(memory_panel, "draw_text", lambda *args, **kwargs: calls.append(args))
-    MemoryPanel(system).draw(surface, fonts, pygame.Rect(6, 400, 960, 280), True)
-    assert any(call[2] == "-2147483648" and call[4] == TEXT for call in calls)
+    MemoryPanel(system).draw(surface, fonts, pygame.Rect(6, 400, 960, 280))
+    assert any(call[2] == "80000000" and call[4] == TEXT for call in calls)
     assert not any("view" in call[2] or "Yellow" in call[2] for call in calls)
-    assert memory_word(0xFFFFFFFF, True) == "-1"
+    assert format_word(0xFFFFFFFF) == "ffffffff"
 
 
 def test_app_cache_controls_reset_and_own_scroll_positions():
@@ -240,7 +239,7 @@ def test_long_line_starts_at_first_word_and_truncates(canvas, monkeypatch):
     panel = CachePanel(system.caches[0], {})
     calls = []
     monkeypatch.setattr(cache_panel, "draw_text", lambda *args, **kwargs: calls.append(args[2]))
-    panel.draw(surface, fonts, pygame.Rect(6, 400, 480, 200), None, False, False)
+    panel.draw(surface, fonts, pygame.Rect(6, 400, 480, 200), None, False)
     assert "00000000" in calls and "0000000f" not in calls
     assert "..." in calls
     assert not any("Left/Right" in text or "data+" in text for text in calls)

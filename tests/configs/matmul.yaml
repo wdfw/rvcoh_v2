@@ -1,5 +1,6 @@
 # rvcoh_wdfw 完整設定；原版 rvcoh 請使用 config_rvcoh.yaml
 system:
+  seed: 0
   num_cores: 2 # Hart 數量
   protocol: MSI # NONE／MSI／MESI／MOESI
   use_cache: true # 是否啟用每核 Cache
@@ -20,11 +21,9 @@ l1d:
   lookup_latency: 0 # Cache lookup 延遲 cycles
   snoop_latency: 0
   replacement: LRU # LRU／RANDOM
-  seed: 0 # Random replacement 的 seed，LRU 不使用
 bus:
   request_latency: 1 # 每筆 Bus request 的傳輸延遲 cycles
   response_latency: 0
-  seed: 0 # 預留仲裁 seed，目前不影響仲裁順序
 display:
   address_format: '08x' # address 顯示為 8 位十六進位，補零
 instruction:

@@ -66,8 +66,8 @@ def test_capture_preserves_exact_bytes(data, capsys):
     stream = BytesIO()
     console = OutputConsole(stream)
     for byte in data:
-        console.write(0, bytes([byte]))
-    console.flush(0)
+        console.write_output(0, bytes([byte]))
+    console.flush_output(0)
     assert stream.getvalue() == data
 
 

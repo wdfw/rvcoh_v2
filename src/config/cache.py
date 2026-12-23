@@ -1,4 +1,4 @@
-"""Cache capacity, set geometry, lookup latency and random replacement seed."""
+"""Cache capacity, set geometry, access timing and replacement policy."""
 
 from dataclasses import dataclass
 
@@ -9,7 +9,6 @@ DEFAULT_LINE_SIZE_BYTES = 16  # 每條 cache line 的資料大小，單位為 by
 DEFAULT_ASSOCIATIVITY = 2  # 每個 set 的 way 數
 DEFAULT_CACHE_LOOKUP_LATENCY = 0  # local access cycles beyond instruction execution
 DEFAULT_CACHE_SNOOP_LATENCY = 0  # peer coherence lookup and state update cycles
-DEFAULT_REPLACEMENT_SEED = 0  # reproducible random victim choices
 DEFAULT_REPLACEMENT = "LRU"  # Cache 預設 replacement 策略
 
 
@@ -22,7 +21,6 @@ class CacheConfig:
     associativity: int = DEFAULT_ASSOCIATIVITY
     lookup_latency: int = DEFAULT_CACHE_LOOKUP_LATENCY
     snoop_latency: int = DEFAULT_CACHE_SNOOP_LATENCY
-    seed: int = DEFAULT_REPLACEMENT_SEED
     replacement: str = DEFAULT_REPLACEMENT
 
     @property
@@ -42,6 +40,5 @@ class CacheConfig:
             raise ValueError("cache must contain at least one full set")
         require_int("cache.lookup_latency", self.lookup_latency, 0)
         require_int("cache.snoop_latency", self.snoop_latency, 0)
-        require_int("cache.seed", self.seed, 0)
         if self.replacement not in ("RANDOM", "LRU"):
             raise ValueError("cache.replacement must be RANDOM or LRU")

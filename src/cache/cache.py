@@ -1,6 +1,7 @@
 """Blocking write-back cache with event-driven fills and dirty evictions."""
 
 from collections.abc import Generator
+from weakref import WeakMethod
 
 from src.bus.bus import Bus
 from src.cache.replacement_policy import (
@@ -10,6 +11,7 @@ from src.cache.replacement_policy import (
 )
 from src.config import DISPLAY_CONFIG
 from src.config.cache import CacheConfig
+from src.config.system import DEFAULT_RANDOM_SEED
 from src.core.atomic import AtomicOperation
 from src.core.cache import CacheLine, CacheStatus, MissStatus
 from src.core.data_encoding import encode_write_data
@@ -34,12 +36,13 @@ class Cache(MemoryPort):
         self.config = config
         self.bus = bus
         self.hart_id = hart_id
+        self._change_observer = None
         if replacement_policy is not None:
             self.replacement_policy = replacement_policy
         elif config.replacement == "LRU":
             self.replacement_policy = LRUReplacementPolicy()
         else:
-            self.replacement_policy = RandomReplacementPolicy(config.seed + hart_id)
+            self.replacement_policy = RandomReplacementPolicy(DEFAULT_RANDOM_SEED + hart_id)
         self._validate_memory()
         self.reset()
 
@@ -54,6 +57,17 @@ class Cache(MemoryPort):
             for _ in range(self.config.num_sets)
         ]
         self.replacement_policy.reset()
+
+    def set_change_observer(self, observer) -> None:
+        """Weakly attach a bound observer without keeping a discarded UI alive."""
+        self._change_observer = WeakMethod(observer) if observer is not None else None
+
+    def before_line_update(self, line) -> None:
+        """Capture a preimage only when an observer is present; adds no simulated delay."""
+        if self._change_observer is not None:
+            observer = self._change_observer()
+            if observer is not None:
+                observer(line)
 
     def lookup_line(self, address: int) -> CacheLine:
         """Return the matching line or a detached miss line; never select a victim."""
@@ -82,6 +96,7 @@ class Cache(MemoryPort):
         data = encode_write_data(value, size, write_byte=write_byte)
         line = yield from self.access_line(address, "write")
         _, _, block_offset = self.decode_address(address)
+        self.before_line_update(line)
         line.data[block_offset : block_offset + size] = data
         self.mark_dirty(line)
         self.bus.invalidate_reservations(address, size)
@@ -160,9 +175,11 @@ class Cache(MemoryPort):
         self.mark_clean(line)
 
     def mark_dirty(self, line: CacheLine) -> None:
+        self.before_line_update(line)
         line.dirty = True
 
     def mark_clean(self, line: CacheLine) -> None:
+        self.before_line_update(line)
         line.dirty = False
 
     def block_address(self, set_index: int, line: CacheLine) -> int:
@@ -181,6 +198,7 @@ class Cache(MemoryPort):
         data = yield from self.bus.request_read(
             address - block_offset, self.config.line_size_bytes, read_byte=True
         )
+        self.before_line_update(victim_line)
         victim_line.data[:] = data
         victim_line.tag = tag
         victim_line.valid = True
@@ -205,6 +223,7 @@ class Cache(MemoryPort):
             _, set_index, _ = self.decode_address(address)
             if line.dirty:
                 yield from self.write_back_line(set_index, line)
+            self.before_line_update(line)
             line.valid = False
             line.miss_state = MissStatus.UNCLASSIFIED
 

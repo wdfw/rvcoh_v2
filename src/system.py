@@ -10,11 +10,12 @@ from src.cache.coherent_protocol import (
     MOESICoherentProtocol,
     MSICoherentProtocol,
 )
+from src.cache.replacement_policy import RandomReplacementPolicy
 from src.config import DISPLAY_CONFIG, Config, HartConfig
 from src.config.validation import require_int
 from src.core.event import Event, Transication
-from src.cpu.console import Console
 from src.cpu.hart import Hart
+from src.io.console import Console
 from src.memory.loader import ELFLoader
 from src.memory.memory import DataMemory, InstructionMemory
 
@@ -76,7 +77,7 @@ class System:
             cache.reset()
         self.cycle = 0
         self.imem.reset()
-        self.console.cycle = 0
+        self.console.current_cycle = 0
         self.dmem.reset()
         self.image = self._loader.load_into(
             self.imem,
@@ -148,11 +149,25 @@ class System:
             )
             memory_port = self.bus
             if self.config.system.use_cache:
+                replacement_policy = (
+                    RandomReplacementPolicy(self.config.system.seed + hart_id)
+                    if self.config.cache.replacement == "RANDOM"
+                    else None
+                )
                 if protocol is None:
-                    cache = Cache(self.config.cache, self.bus, hart_id=hart_id)
+                    cache = Cache(
+                        self.config.cache,
+                        self.bus,
+                        hart_id=hart_id,
+                        replacement_policy=replacement_policy,
+                    )
                 else:
                     cache = CoherentCache(
-                        self.config.cache, self.bus, protocol=protocol, hart_id=hart_id
+                        self.config.cache,
+                        self.bus,
+                        protocol=protocol,
+                        hart_id=hart_id,
+                        replacement_policy=replacement_policy,
                     )
                 caches.append(cache)
                 memory_port = cache
@@ -163,7 +178,7 @@ class System:
 
     def _process_current_cycle(self) -> None:
         """Run ready Harts until each has exited or is waiting for a future cycle."""
-        self.console.cycle = self.cycle
+        self.console.current_cycle = self.cycle
         self._update_transactions()
         while True:
             active_harts = {transaction.hart_id for transaction in self.active_transactions}

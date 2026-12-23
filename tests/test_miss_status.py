@@ -7,6 +7,7 @@ from src.bus.snoop_bus import SnoopBus
 from src.cache.cache import Cache
 from src.cache.coherent_cache import CoherentCache
 from src.cache.coherent_protocol import MSICoherentProtocol
+from src.cache.replacement_policy import RandomReplacementPolicy
 from src.config import BusConfig, CacheConfig
 from src.config.memory import DmemConfig
 from src.core.cache import (
@@ -102,12 +103,13 @@ def test_miss_lookup_returns_detached_line_without_changing_victim_sequence(cach
     kwargs = {"protocol": MSICoherentProtocol()} if bus_type is SnoopBus else {}
     caches = [
         cache_type(
-            CacheConfig(capacity_bytes=32, associativity=2, seed=7),
+            CacheConfig(capacity_bytes=32, associativity=2),
             bus_type(
                 BusConfig(),
                 DataMemory(DmemConfig(size=256, read_latency=3, write_latency=3)),
                 **kwargs,
             ),
+            replacement_policy=RandomReplacementPolicy(7),
             **kwargs,
         )
         for _ in range(2)

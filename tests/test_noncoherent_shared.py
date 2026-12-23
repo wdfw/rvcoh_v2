@@ -49,7 +49,7 @@ def test_shared_counter_stays_private_and_replays_after_reset():
         assert system.finished and not system.failed
         assert [hart.exit_code for hart in system.harts] == [0, 0]
         assert not pending_events(system)
-        assert sorted(system.console.drain_lines()) == [(0, b"1000"), (1, b"2000")]
+        assert sorted(system.console.take_output_lines()) == [(0, b"1000"), (1, b"2000")]
         assert [cache.peek(address, 4) for cache in system.caches] == [1000, 2000]
         assert all(cache.lookup_line(address).dirty for cache in system.caches)
         assert system.dmem.peek(address, 4) == 0

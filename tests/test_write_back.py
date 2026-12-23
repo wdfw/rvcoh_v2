@@ -69,10 +69,10 @@ def test_output_commits_at_write_back_and_exit_flushes_tail(hart):
     hart.memory_port.dmem.write(DMEM_BASE, b"one\ntail", 8, write_byte=True)
     result = run_task(hart.execute(hart.decode(0x73)))
     _finish(hart.memory_access(result))
-    assert hart.console.lines == [] and hart.read_reg(10) == 1
+    assert hart.console.output_lines == [] and hart.read_reg(10) == 1
     hart.write_back(result)
-    assert hart.console.drain_lines() == [(2, b"one")]
-    assert hart.console.drain_lines() == []
+    assert hart.console.take_output_lines() == [(2, b"one")]
+    assert hart.console.take_output_lines() == []
     assert hart.read_reg(10) == 8 and hart.pc == 4
     hart.write_reg(17, 93)
     hart.write_reg(10, -1)
@@ -80,7 +80,7 @@ def test_output_commits_at_write_back_and_exit_flushes_tail(hart):
     assert not hart.exited and hart.exit_code is None
     hart.write_back(result)
     assert hart.exited and hart.exit_code == WORD_MASK and hart.pc == 4
-    assert hart.console.drain_lines() == [(2, b"tail")]
+    assert hart.console.take_output_lines() == [(2, b"tail")]
     assert _finish(hart.step()) is None
 
 
@@ -92,11 +92,11 @@ def test_zero_length_write_returns_zero(hart):
     hart.imem.write(0, 0x73, 4)
     run_task(hart.step())
     assert hart.read_reg(10) == 0 and hart.pc == 4
-    assert hart.console.drain_lines() == []
+    assert hart.console.take_output_lines() == []
 
 
 def test_reset_clears_exit_and_output_but_keeps_memory(hart):
-    hart.console.write(2, b"line\ntail")
+    hart.console.write_output(2, b"line\ntail")
     hart.imem.write(0, 0x73, 4)
     hart.write_reg(17, 93)
     hart.write_reg(10, 0)
@@ -105,7 +105,7 @@ def test_reset_clears_exit_and_output_but_keeps_memory(hart):
     hart.reset()
     assert not hart.exited and hart.exit_code is None
     assert hart.pc == 0 and hart.read_reg(10) == 2
-    assert hart.console.lines == [] and hart.console.pending == {}
+    assert hart.console.output_lines == [] and hart.console.output_buffers == {}
     assert hart.imem.peek(0, 4) == 0x73
 
 

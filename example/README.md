@@ -1,36 +1,34 @@
-# UI 範例
+# 範例程式
 
-每個資料夾是一個案例，`main.c` 是原始碼，`config.yaml` 是案例設定，`build/` 是 UI 的輸出位置。
+在Launcher選擇範例程式與同目錄的`config.yaml`，Build folder指定為該範例的`build`資料夾，再依序按Compile、Run。
 
-| 案例 | Harts | 內容 |
+| 範例 | Program | 內容 |
 | --- | --- | --- |
-| `hello_world` | 1 | 標準 C 的 Hello World |
-| `matmul` | 1 | 3 × 3 矩陣乘法，觀察 Cache 資料存取 |
-| `shared_data` | 2 | 兩個 Hart 輪流更新共享資料，各執行 8 輪 |
+| hello_world | [main.c](hello_world/main.c) | 印出Hello World |
+| matmul | [main.c](matmul/main.c) | 3×3矩陣乘法與Cache存取 |
+| shared_data | [main.c](shared_data/main.c) | 兩個Hart輪流更新共享資料 |
+| input | [main.c](input/main.c) | 每個Hart分別輸入數字與姓名 |
+| asm_input | [main.s](asm_input/main.s) | 用Assembly讀取文字並回顯 |
 
-## 使用方式
+範例的Config已設定Hart數量與記憶體配置，載入後可在表單調整。多Hart共享資料可選MSI、MESI或MOESI觀察一致性行為。
 
-在專案根目錄執行 `python -B -m src.main`，於 Launcher 設定：
+## Hello World
 
-- Program：`example/<案例>/main.c`
-- Config：`example/<案例>/config.yaml`
-- Output folder：`example/<案例>/build`
+```text
+Program:      example/hello_world/main.c
+Config:       example/hello_world/config.yaml
+Build folder: example/hello_world/build
+```
 
-案例設定已填入上表的 Harts 數，其餘參數沿用 UI 預設設定；載入後可在 Config 分頁調整。
-
-按 **Compile** 後，`build/` 會包含 ELF、組語、反組譯與生成的 runtime 檔案。案例的 `config.yaml` 留在原處；Run 使用目前表單設定，需要另存時按 Save YAML。再按 **Run** 開啟模擬器，選擇 Cache 模式並執行。Shared data 可選 MSI、MESI 或 MOESI 觀察一致性行為。
-
-`build/` 的產物不納入版本控制。
-
-## 預期 stdout
-
-### hello_world
+執行後切到Terminal，會看到：
 
 ```text
 Hello world
 ```
 
-### matmul
+## 矩陣乘法
+
+執行時可在Cache觀察讀寫，並用Code追蹤迴圈。完成後輸出：
 
 ```text
 30 24 18
@@ -38,10 +36,18 @@ Hello world
 138 114 90
 ```
 
-### shared_data
+## 共享資料
 
-由 Hart 0 輸出：
+兩個Hart各執行8輪，最後由Hart0輸出：
 
 ```text
 count=16 total=24 checksum=136 turn=0
 ```
+
+## 互動輸入
+
+`input`會先詢問數字，再詢問姓名。在Terminal下拉選單選擇等待輸入的Hart，輸入後按Enter。每個Hart有自己的輸入，不會共用答案。
+
+`asm_input`則直接使用`ecall`讀取文字並回顯；來源副檔名為小寫`.s`，程式內自行定義`_start`。
+
+完整操作請見[使用指南](../docs/usage.md)。

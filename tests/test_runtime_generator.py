@@ -41,7 +41,7 @@ def test_startup(tmp_path):
     path = tmp_path / "generated" / "crt0.S"
     assert generate_startup(path.parent) == path
     text = path.read_text(encoding="utf-8")
-    assert "call main" in text and "li a7, 93" in text
+    assert "call __rvcoh_start" in text and "li a7, 93" in text
     assert text.count("ecall") == 1
     assert b"\r\n" not in path.read_bytes()
 
@@ -55,7 +55,12 @@ def test_stdio_port(tmp_path):
     assert 'number __asm__("a7") = 64' in text
     assert "FDEV_SETUP_STREAM(stdout_put, NULL, NULL, _FDEV_SETUP_WRITE)" in text
     assert "FILE *const stdout = &output;" in text
-    assert "stdin" not in text and "stderr" not in text
+    assert 'number __asm__("a7") = 63' in text
+    assert "FILE input = FDEV_SETUP_STREAM(NULL, stdin_get, NULL, _FDEV_SETUP_READ)" in text
+    assert "vfscanf(__rvcoh_stdin(), format, args)" in text
+    header = (path.parent / "stdio_port.h").read_text(encoding="utf-8")
+    assert "#define stdin (__rvcoh_stdin())" in header
+    assert "__ASSEMBLER__" in header
     assert b"\r\n" not in path.read_bytes()
     path.write_text("old generated version", encoding="utf-8")
     generate_stdio_port(str(path.parent))

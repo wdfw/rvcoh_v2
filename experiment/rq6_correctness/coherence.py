@@ -71,7 +71,7 @@ def simulate(case, config, mode, console_type):
                     previous = current
     if system.failed:
         raise RuntimeError(f"{mode}: nonzero Hart exit code")
-    writers = {record[0] for record in system.console.records}
+    writers = {hart for hart, _ in system.console.output_lines}
     return Observation(output.getvalue(), system.cycle, trace, writers, atomic_ops), log.getvalue()
 
 

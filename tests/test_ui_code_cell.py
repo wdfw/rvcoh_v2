@@ -8,7 +8,7 @@ import pytest
 from src.core.elf import SourceRange
 from src.ui import source_panel
 from src.ui.app import App
-from src.ui.theme import HIGHLIGHT, Fonts
+from src.ui.theme import DIM_TEXT, HIGHLIGHT, LINE_HEIGHT, PADDING, Fonts
 from tests.test_system import EXIT, NOP, make_system
 from tests.test_ui import snapshot
 
@@ -82,7 +82,6 @@ def test_code_focus_scroll_is_per_hart_and_home_follows_pc(canvas, monkeypatch):
     app.handle_key(pygame.K_UP)
     assert panel.offset == first and app.source_panels[1].offset is None
     app.handle_key(pygame.K_h)
-    assert not any(app.hart_decimal) and not app.memory_decimal
     assert snapshot(app.system) == before
     app.system.harts[0].pc = 4
     app.draw(*canvas)
@@ -154,3 +153,36 @@ def test_code_missing_source_is_safe_and_keeps_other_panels_unchanged(canvas):
         app.draw(*canvas)
     assert snapshot(app.system) == before
     assert app.source_panels[0].offset is None
+
+
+@pytest.mark.parametrize("assembly", [False, True])
+@pytest.mark.parametrize("hart", [0, 1])
+def test_code_follow_label_tracks_own_hart_scroll_and_home(canvas, monkeypatch, assembly, hart):
+    app = code_app()
+    panel = app.source_panels[hart]
+    panel.show_assembly = assembly
+    texts = []
+    calls = []
+
+    def record(*args, **kwargs):
+        texts.append(args[2])
+        calls.append(args)
+
+    monkeypatch.setattr(source_panel, "draw_text", record)
+    rect = pygame.Rect(0, 0, 600, 300)
+    title = "Assembly" if assembly else "Code"
+    before = snapshot(app.system)
+    panel.draw(*canvas, rect)
+    assert texts[:2] == [title, f"follow: H{hart}"]
+    assert calls[0][3] == (PADDING, PADDING)
+    assert calls[1][3] == (PADDING, PADDING + LINE_HEIGHT)
+    assert calls[1][4] == DIM_TEXT
+    panel.scroll(1)
+    texts.clear()
+    panel.draw(*canvas, rect)
+    assert texts[:2] == [title, "follow: off"]
+    panel.home()
+    texts.clear()
+    panel.draw(*canvas, rect)
+    assert texts[:2] == [title, f"follow: H{hart}"]
+    assert snapshot(app.system) == before

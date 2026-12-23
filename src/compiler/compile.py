@@ -1,7 +1,7 @@
-"""Compile C into RV32IMA assembly, ELF, map and disassembly.
+"""Compile C or assemble .s into RV32IMA ELF, map and disassembly.
 
 Format:
-    python compile.py <source.c> <output> <cc> <objdump> <include> <libc.a>
+    python compile.py <source.c|source.s> <output> <cc> <objdump> [<include> <libc.a>]
         [--imem-base <imem_base>] [--dmem-base <dmem_base>]
         [--linker <link.ld>] [--startup <crt0.S>]
         [--copyright <copyright>]
@@ -18,6 +18,7 @@ Example (Linux; paths are supplied by the caller):
     The source file's parent directory is the DWARF source root.
     Omitted linker/startup files are generated in the output folder on success.
     stdio_port.c is regenerated in the output folder before compilation.
+    A .s program supplies its own global _start and uses no C runtime or libc.
 """
 
 import argparse
@@ -38,8 +39,8 @@ def build(
     *,
     compiler: str,
     objdump: str,
-    include: str | Path,
-    libc: str | Path,
+    include: str | Path | None = None,
+    libc: str | Path | None = None,
     imem_base: int | None = None,
     dmem_base: int | None = None,
     linker: str | Path | None = None,
@@ -52,14 +53,21 @@ def build(
     source, output = Path(source).resolve(), Path(output).resolve()
     _validate_source(source, output)
     linker = _file(linker) if linker is not None else None
+    gcc, objdump = _executable(compiler), _executable(objdump)
+    if source.suffix == ".s":
+        if startup is not None:
+            raise ValueError(".s programs define _start; do not supply --startup")
+        return _build_assembly(source, output, gcc, objdump, linker, imem_base, dmem_base)
+    if include is None or libc is None:
+        raise ValueError("C compilation requires <include> and <libc.a>")
     startup = _file(startup) if startup is not None else None
     libc = _file(libc)
     if copyright_file is not None:
         copyright_file = _file(copyright_file)
     include = _directory(include)
-    gcc, objdump = _executable(compiler), _executable(objdump)
     flags = _flags(include, source.parent)
     stdio_port = generate_stdio_port(output)
+    flags.extend(["-include", str(output / "stdio_port.h")])
     with TemporaryDirectory(prefix=".compile-", dir=output) as temporary:
         staging = Path(temporary)
         target = staging / source.name
@@ -102,17 +110,17 @@ def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        usage="%(prog)s <source.c> <output> <cc> <objdump> <include> <libc.a> "
+        usage="%(prog)s <source.c|source.s> <output> <cc> <objdump> [<include> <libc.a>] "
         "[--imem-base <imem_base>] [--dmem-base <dmem_base>] "
         "[--linker <link.ld>] [--startup <crt0.S>] "
         "[--copyright <copyright>]",
     )
-    parser.add_argument("source", type=Path, help="input .c file")
+    parser.add_argument("source", type=Path, help="input .c or .s file (.s defines _start)")
     parser.add_argument("output", type=Path, help="output folder")
     parser.add_argument("cc", help="RISC-V GCC path or command name")
     parser.add_argument("objdump", help="RISC-V objdump path or command name")
-    parser.add_argument("include", type=Path, help="standard C header directory")
-    parser.add_argument("libc", type=Path, help="RV32IM/ILP32 libc.a")
+    parser.add_argument("include", type=Path, nargs="?", help="standard C headers; C only")
+    parser.add_argument("libc", type=Path, nargs="?", help="RV32IM/ILP32 libc.a; C only")
     parser.add_argument(
         "--imem-base",
         type=lambda value: int(value, 0),
@@ -130,10 +138,10 @@ def _parser() -> argparse.ArgumentParser:
 
 
 def _publish(
-    target: Path, output: Path, linker: Path, startup: Path, copyright_file: Path | None
+    target: Path, output: Path, linker: Path, startup: Path | None, copyright_file: Path | None
 ) -> None:
     files = [target.with_suffix(suffix) for suffix in ARTIFACT_SUFFIXES]
-    files.extend(path for path in (linker, startup) if path.parent == target.parent)
+    files.extend(path for path in (linker, startup) if path and path.parent == target.parent)
     if copyright_file is not None:
         license_path = target.parent / "PICOLIBC_COPYRIGHT"
         shutil.copyfile(copyright_file, license_path)
@@ -143,10 +151,12 @@ def _publish(
 
 
 def _validate_source(source: Path, output: Path) -> None:
-    if source.suffix.lower() != ".c" or not source.is_file():
-        raise ValueError(f"expected an existing .c file: {source}")
+    if not (source.suffix.lower() == ".c" or source.suffix == ".s") or not source.is_file():
+        raise ValueError(f"expected an existing .c or .s file: {source}")
     if source == (output / "stdio_port.c").resolve():
         raise ValueError("source conflicts with generated output/stdio_port.c")
+    if source.suffix == ".s" and source.parent == output:
+        raise ValueError("choose a separate build folder for .s source files")
 
 
 def _file(value: str | Path) -> Path:
@@ -192,6 +202,42 @@ def _flags(include: Path, source_root: Path) -> list[str]:
         "-isystem",
         str(include),
     ]
+
+
+def _build_assembly(source, output, gcc, objdump, linker, imem_base, dmem_base):
+    """Assemble a standalone _start program; publish artifacts only after success."""
+    output.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(prefix=".compile-", dir=output) as temporary:
+        target = Path(temporary) / source.name
+        if linker is None:
+            linker = generate_linker(target.parent, imem_base=imem_base, dmem_base=dmem_base)
+        shutil.copyfile(source, target)
+        _run(
+            [
+                gcc,
+                "-march=rv32ima",
+                "-mabi=ilp32",
+                "-g",
+                "-gdwarf-4",
+                "-nostdlib",
+                "-mno-relax",
+                f"-Wa,--debug-prefix-map={source.parent}=.",
+                f"-Wa,--debug-prefix-map={source.parent.as_posix()}=.",
+                "-Wl,--gc-sections",
+                "-Wl,--require-defined=_start",
+                f"-Wl,-Map={target.with_suffix('.map')}",
+                "-T",
+                str(linker),
+                str(source),
+                "-o",
+                str(target.with_suffix(".elf")),
+            ],
+            cwd=source.parent,
+        )
+        with target.with_suffix(".disasm").open("w", encoding="utf-8", newline="\n") as log:
+            _run([objdump, "-d", str(target.with_suffix(".elf"))], stdout=log)
+        _publish(target, output, linker, None, None)
+    return output / f"{source.stem}.elf"
 
 
 def _compile(

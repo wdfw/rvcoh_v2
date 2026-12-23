@@ -18,4 +18,7 @@ class ExecutionResult:
     stdout_address: int | None = None  # ECALL write buffer; not read during execute
     stdout_size: int | None = None  # ECALL write byte count
     stdout_data: bytes | None = None  # captured stdout bytes, awaiting write-back
+    stdin_address: int | None = None
+    stdin_size: int | None = None
+    stdin_count: int | None = None
     atomic_operation: AtomicOperation | None = None  # 交由 MemoryPort 執行的 AMO 操作

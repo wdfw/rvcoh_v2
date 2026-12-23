@@ -13,7 +13,7 @@ sys.path.insert(0, str(ROOT))
 from experiment.rq6_correctness import mixed_expected as expected  # noqa: E402
 from experiment.rq6_correctness.coherence import collect_modes  # noqa: E402
 from src.config import load_config  # noqa: E402
-from src.cpu.console import Console  # noqa: E402
+from src.io.console import Console  # noqa: E402
 from src.memory.loader import ELFLoader  # noqa: E402
 from src.system import System  # noqa: E402
 
@@ -27,9 +27,9 @@ class OutputConsole(Console):
         super().__init__()
         self.stream = stream
 
-    def write(self, hart_id: int, data: bytes) -> None:
+    def write_output(self, hart_id: int, data: bytes) -> None:
         self.stream.write(data)
-        super().write(hart_id, data)
+        super().write_output(hart_id, data)
 
 
 def command(args, log):

@@ -28,9 +28,10 @@ def test_publication_cycle_is_not_end_of_step_cycle():
     app = output_app(cores=2, latency=0)
     app.step()
     assert app.system.cycle == 1
-    assert app.system.console.records == [(0, 0, b"hello"), (1, 0, b"hello")]
+    assert app.system.console.output_lines == [(0, b"hello"), (1, b"hello")]
+    assert "[Hart 0 / Cycle 0] hello" in app.terminal_panel.lines()
     assert "[Hart 0 / Cycle 0] tail" in app.terminal_panel.lines()
-    app.system.console.drain_lines()
+    app.system.console.take_output_lines()
     assert "[Hart 1 / Cycle 0] hello" in app.terminal_panel.lines()
 
 
@@ -38,10 +39,11 @@ def test_reset_clears_completed_and_partial_output():
     app = output_app()
     for _ in range(3):
         app.step()
-    assert app.system.console.records == [(0, 3, b"hello")]
+    assert app.system.console.output_lines == [(0, b"hello")]
+    assert "[Hart 0 / Cycle 3] hello" in app.terminal_panel.lines()
     app.reset()
     assert not app.terminal_panel.lines()
-    assert app.system.console.cycle == 0
+    assert app.system.console.current_cycle == 0
 
 
 def test_run_after_reset_does_not_duplicate_output():
@@ -78,13 +80,13 @@ def test_terminal_draw_scroll_and_header(canvas, cores, monkeypatch):
     surface, fonts = canvas
     app = output_app(cores=cores)
     group = app.workspace.layout.groups()[1]
-    assert group.pages == ["BUS", "DMEM", "Terminal"]
+    assert group.pages == ["BUS", "IMEM", "DMEM", "Terminal"]
     app.workspace.select("Terminal")
     console = app.system.console
     for cycle in range(50):
-        console.cycle = cycle
-        console.write(0, f"output {cycle}\n".encode())
-    before = list(console.records)
+        console.current_cycle = cycle
+        console.write_output(0, f"output {cycle}\n".encode())
+    before = list(console.output_lines)
     app.draw(surface, fonts)
     app.handle_key(pygame.K_PAGEUP)
     assert app.terminal_panel.offset > 0
@@ -93,7 +95,7 @@ def test_terminal_draw_scroll_and_header(canvas, cores, monkeypatch):
     app.scroll(group.content.center, 1)
     assert app.terminal_panel.offset == 3
     app.draw(surface, fonts)
-    assert console.records == before
+    assert console.output_lines == before
     observed = []
     monkeypatch.setattr(app_module, "draw_text", lambda s, f, text, *a, **kw: observed.append(text))
     for running, expected in ((False, "Paused"), (True, "Running")):
@@ -104,3 +106,35 @@ def test_terminal_draw_scroll_and_header(canvas, cores, monkeypatch):
         hart.exited = True
     app._draw_header(surface, fonts, app.workspace.layout.header)
     assert "Finished" in observed
+
+
+def test_terminal_labels_and_hart_colors(canvas, monkeypatch):
+    from src.ui import terminal_input, terminal_panel
+    from src.ui.theme import hart_color
+
+    app = output_app(cores=4)
+    console = app.system.console
+    for hart in range(4):
+        console.write_output(hart, b"Enter a number: ")
+        console.submit_input_line(hart, str(hart + 10))
+    console.waiting_for_input[3] = True
+    console.input_buffers.clear()
+    panel = app.terminal_panel
+    panel.input.sync()
+    panel.input.begin_edit()
+    panel.input.input_text("draft")
+    observed = []
+
+    def capture(surface, font, text, position, color=None, *args, **kwargs):
+        observed.append((text, color))
+
+    monkeypatch.setattr(terminal_panel, "draw_text", capture)
+    monkeypatch.setattr(terminal_input, "draw_text", capture)
+    panel.draw(canvas[0], canvas[1], pygame.Rect(0, 0, 600, 600))
+    labels = [text for text, _ in observed]
+    assert "Terminal" in labels and "Enter" in labels
+    assert not any("EOF" in text or "stdout" in text or "stdin" in text for text in labels)
+    for hart in range(4):
+        assert (f"[Hart {hart} / Cycle 0] Enter a number: ", hart_color(hart)) in observed
+        assert (f"[Hart {hart} / Cycle 0] > {hart + 10}", hart_color(hart)) in observed
+    assert ("draft", hart_color(3)) in observed

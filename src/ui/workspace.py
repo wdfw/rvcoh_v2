@@ -3,7 +3,7 @@
 import pygame
 
 from src.ui.dock_layout import TAB_HEIGHT, DockLayout, hart_cells, page_label
-from src.ui.theme import BORDER, HIGHLIGHT, PANEL, TEXT, draw_panel, draw_text
+from src.ui.theme import BORDER, HIGHLIGHT, PANEL, TEXT, draw_panel, draw_text, hart_color
 
 DRAG_DISTANCE = 6
 
@@ -158,7 +158,7 @@ class Workspace:
                     fonts.small,
                     page_label(page),
                     rect.move(8, 7).topleft,
-                    HIGHLIGHT if active else TEXT,
+                    hart_color(page) if isinstance(page, int) else HIGHLIGHT if active else TEXT,
                     rect.w - 16,
                 )
             if len(tabs) < len(group.pages):

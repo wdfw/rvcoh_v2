@@ -10,6 +10,10 @@ from src.system import System
 COMPILER_SCRIPT = Path(__file__).resolve().parents[1] / "compiler/compile.py"
 
 
+def is_source_file(path: Path) -> bool:
+    return path.suffix.lower() == ".c" or path.suffix == ".s"
+
+
 @dataclass(frozen=True)
 class CompileResult:
     ok: bool
@@ -19,7 +23,13 @@ class CompileResult:
 
 
 def compiler_command(source: Path, output: Path, config, settings: dict) -> list[str]:
-    for key in ("python", "cc", "objdump", "include", "libc"):
+    is_assembly = source.suffix == ".s"
+    required = (
+        ("python", "cc", "objdump")
+        if is_assembly
+        else ("python", "cc", "objdump", "include", "libc")
+    )
+    for key in required:
         if not settings.get(key, "").strip():
             raise ValueError(f"compiler field required: {key}")
     command = [
@@ -30,36 +40,36 @@ def compiler_command(source: Path, output: Path, config, settings: dict) -> list
         str(output),
         settings["cc"],
         settings["objdump"],
-        settings["include"],
-        settings["libc"],
     ]
-    if not settings.get("linker", "").strip():
-        command += [
-            "--imem-base",
-            hex(config.imem.base_address),
-            "--dmem-base",
-            hex(config.dmem.base_address),
-        ]
-    for key in ("linker", "startup", "copyright"):
-        if settings.get(key, "").strip():
-            command += [f"--{key}", settings[key]]
+    if not is_assembly:
+        command += [settings["include"], settings["libc"]]
+    command += [
+        "--imem-base",
+        hex(config.imem.base_address),
+        "--dmem-base",
+        hex(config.dmem.base_address),
+    ]
+    if not is_assembly and settings.get("copyright", "").strip():
+        command += ["--copyright", settings["copyright"]]
     return command
 
 
-def build_program(program: str, output_folder: str, config, settings: dict) -> CompileResult:
+def build_program(
+    program: str, output_folder: str, config, settings: dict, runner=None
+) -> CompileResult:
     source = Path(program).resolve()
     log = ""
     try:
         config.validate()
         if not output_folder.strip():
             raise ValueError("output folder is required")
-        if not source.is_file() or source.suffix.lower() not in (".c", ".elf"):
-            raise ValueError("choose an existing .c or .elf file")
+        if not source.is_file() or not (is_source_file(source) or source.suffix.lower() == ".elf"):
+            raise ValueError("choose an existing .c, .s or .elf file")
         output = Path(output_folder).resolve()
-        if source.suffix.lower() == ".c":
+        if is_source_file(source):
             command = compiler_command(source, output, config, settings)
             log = "$ " + subprocess.list2cmdline(command) + "\n"
-            result = subprocess.run(
+            result = (runner or subprocess.run)(
                 command,
                 capture_output=True,
                 text=True,
@@ -77,7 +87,7 @@ def build_program(program: str, output_folder: str, config, settings: dict) -> C
             elf = source
             log = f"Using ELF: {elf}\n"
         system = System(config, ELFLoader(elf))
-        root = source.parent if source.suffix.lower() == ".c" else source_root(elf, system.image)
+        root = source.parent if is_source_file(source) else source_root(elf, system.image)
         return CompileResult(True, elf, root, log + f"Validated ELF: {elf}\n")
     except (OSError, ValueError, TypeError, subprocess.TimeoutExpired) as error:
         return CompileResult(False, None, source.parent, log + f"error: {error}\n")
@@ -86,7 +96,8 @@ def build_program(program: str, output_folder: str, config, settings: dict) -> C
 def source_root(elf: Path, image) -> Path:
     for root in (*elf.resolve().parents, Path(__file__).resolve().parents[2]):
         if any(
-            row.path.endswith(".c") and (root / row.path).is_file() for row in image.source_ranges
+            is_source_file(Path(row.path)) and (root / row.path).is_file()
+            for row in image.source_ranges
         ):
             return root
     return elf.parent

@@ -5,6 +5,7 @@ import subprocess
 import threading
 from dataclasses import replace
 from pathlib import Path
+from unittest.mock import Mock
 
 import pygame
 import pytest
@@ -25,7 +26,8 @@ def test_all_config_fields_round_trip(tmp_path):
     config = replace(
         config,
         imem=replace(config.imem, base_address=0x1000),
-        cache=replace(config.cache, replacement="RANDOM", seed=17),
+        cache=replace(config.cache, replacement="RANDOM"),
+        system=replace(config.system, seed=17),
     )
     save_yaml(config, tmp_path / "config.yaml")
     assert config_to_mapping(load_config(tmp_path / "config.yaml")) == config_to_mapping(config)
@@ -43,15 +45,28 @@ def test_command_uses_user_interface_and_config_bases(tmp_path):
     assert command[-4:] == ["--imem-base", "0x0", "--dmem-base", "0x80000000"]
     settings.update(linker="my linker.ld", startup="custom.S", copyright="LICENSE")
     command = toolchain.compiler_command(tmp_path / "main.c", tmp_path, config, settings)
-    assert "--imem-base" not in command
+    assert "--linker" not in command and "--startup" not in command
     assert command[-6:] == [
-        "--linker",
-        "my linker.ld",
-        "--startup",
-        "custom.S",
+        "--imem-base",
+        "0x0",
+        "--dmem-base",
+        "0x80000000",
         "--copyright",
         "LICENSE",
     ]
+
+
+def test_launcher_ignores_legacy_linker_and_startup_paths(window, tmp_path):
+    app = launcher.Launcher(root=tmp_path)
+    settings = load_ui_yaml(app.settings_path)
+    settings["paths"].update(linker="old/link.ld", startup="old/crt0.S")
+    app._show_settings(settings)
+    assert "linker" not in app.variables and "startup" not in app.variables
+    assert "copyright" in app.variables
+    values = {key: variable.get() for key, variable in app.variables.items()}
+    assert app._remember(app.form.read(), values)
+    paths = load_ui_yaml(app.settings_path)["paths"]
+    assert "linker" not in paths and "startup" not in paths
 
 
 @pytest.mark.parametrize("existing_config", [False, True])
@@ -183,6 +198,7 @@ def test_dmem_form_exposes_two_latencies_and_rejects_old_field(window):
 
 def test_launcher_actions_and_return(window, tmp_path, monkeypatch):
     app = launcher.Launcher(root=tmp_path)
+    assert app.read_config(fixture_config(CASE))
     app.variables["program"].set(str(CASE / "main.elf"))
     app.variables["output"].set(str(tmp_path / "output"))
     assert not app.busy
@@ -244,6 +260,35 @@ def test_first_settings_copy_defaults_exactly(window, tmp_path):
     assert app.settings_path.parent == tmp_path / "src/ui/config"
     assert app.settings_path.read_bytes() == app.default_settings_path.read_bytes()
     assert yaml.safe_load(app.settings_path.read_text())["config"] == config_to_mapping(Config())
+
+
+@pytest.mark.parametrize("newline", ["\n", "\r\n"])
+def test_missing_last_settings_copies_and_loads_every_default_path(window, tmp_path, newline):
+    folder = tmp_path / "src/ui/config"
+    folder.mkdir(parents=True)
+    paths = {
+        "program": "/mnt/d/RISC Emulator/example/hello_world/main.c",
+        "config": "/mnt/d/RISC Emulator/example/hello_world/config.yaml",
+        "output": "/mnt/d/RISC Emulator/example/hello_world/build",
+        "python": "/usr/bin/python3",
+        "cc": "/usr/bin/riscv64-unknown-elf-gcc",
+        "objdump": "/usr/bin/riscv64-unknown-elf-objdump",
+        "include": "/usr/lib/picolibc/riscv64-unknown-elf/include",
+        "libc": "/usr/lib/picolibc/riscv64-unknown-elf/lib/rv32im/ilp32/libc.a",
+        "copyright": "",
+    }
+    preset = "# Preserve the whole preset\n" + yaml.safe_dump(
+        {"paths": paths, "config": {"system": {"num_cores": 3, "seed": 17}}}
+    )
+    original = preset.replace("\n", newline).encode("utf-8")
+    defaults = folder / "default_settings.yaml"
+    defaults.write_bytes(original)
+    app = launcher.Launcher(root=tmp_path)
+    assert app.settings_path.read_bytes() == original == defaults.read_bytes()
+    assert {key: value.get() for key, value in app.variables.items()} == paths
+    assert app.loaded_config_path == paths["config"]
+    assert app.form.read().system.num_cores == 3
+    assert app.form.read().system.seed == 17
 
 
 def test_real_preset_loads_without_overwriting_paths_or_settings(window, tmp_path):
@@ -335,10 +380,11 @@ def test_load_and_save_yaml_preserves_size_spelling(window, tmp_path, monkeypatc
     assert app.form.variables["dmem", "size"].get() == "65536B"
     app.form.variables["cache", "line_size_bytes"].set("16B")
     saved = tmp_path / "saved.yaml"
+    monkeypatch.setattr(
+        launcher, "FileDialog", lambda *args, **kwargs: Mock(poll=lambda: str(saved))
+    )
     app.save_yaml()
-    app.dialog.name.set(str(saved))
-    app.dialog.accept()
-    assert app.dialog.done
+    app._poll()
     mapping = yaml.safe_load(saved.read_text(encoding="utf-8"))
     assert mapping["cache"]["capacity_bytes"] == "1024B"
     assert mapping["cache"]["line_size_bytes"] == "16B"
@@ -358,10 +404,11 @@ def test_yaml_address_spelling_survives_load_save_and_reopen(
     assert type(app.form.read().imem.base_address) is int
     assert app.form.read().imem.base_address == int(literal, 0)
     saved = tmp_path / "saved.yaml"
+    monkeypatch.setattr(
+        launcher, "FileDialog", lambda *args, **kwargs: Mock(poll=lambda: str(saved))
+    )
     app.save_yaml()
-    app.dialog.name.set(str(saved))
-    app.dialog.accept()
-    assert app.dialog.done
+    app._poll()
     assert f"base_address: {literal}\n" in saved.read_text(encoding="utf-8")
     assert load_config(saved).imem.base_address == int(literal, 0)
     values = {key: variable.get() for key, variable in app.variables.items()}
@@ -394,9 +441,9 @@ def test_all_fields_display_raw_text_until_config_is_requested(window, tmp_path,
     app = launcher.Launcher(root=tmp_path)
     path = tmp_path / "literal.yaml"
     path.write_text(
-        "system:\n  num_cores: 0x01\nimem:\n  base_address: 0x00000000\n"
+        "system:\n  num_cores: 0x01\n  seed: +0010\nimem:\n  base_address: 0x00000000\n"
         "dmem:\n  read_latency: 0x0014\ncache:\n  line_size_bytes: 16B\n"
-        "  associativity: 0x02\nbus:\n  seed: +0010\n"
+        "  associativity: 0x02\n"
         "instruction:\n  latency:\n    ADD: 0x0003\n",
         encoding="utf-8",
     )
@@ -407,7 +454,7 @@ def test_all_fields_display_raw_text_until_config_is_requested(window, tmp_path,
         ("dmem", "read_latency"): "0x0014",
         ("cache", "line_size_bytes"): "16B",
         ("cache", "associativity"): "0x02",
-        ("bus", "seed"): "+0010",
+        ("system", "seed"): "+0010",
         ("instruction", "ADD"): "0x0003",
     }
     for key, text in expected.items():
@@ -417,14 +464,15 @@ def test_all_fields_display_raw_text_until_config_is_requested(window, tmp_path,
     assert type(config.imem.base_address) is int
     assert config.dmem.read_latency == 20
     assert config.cache.line_size_bytes == 16
-    assert config.bus.seed == 8
+    assert config.system.seed == 8
     assert config.instruction.latency("ADD") == 3
     saved = tmp_path / "saved.yaml"
+    monkeypatch.setattr(
+        launcher, "FileDialog", lambda *args, **kwargs: Mock(poll=lambda: str(saved))
+    )
     app.save_yaml()
-    app.dialog.name.set(str(saved))
-    app.dialog.accept()
-    assert app.dialog.done
-    assert load_config(saved).bus.seed == 8
+    app._poll()
+    assert load_config(saved).system.seed == 8
     assert app.read_config(saved)
     values = {key: variable.get() for key, variable in app.variables.items()}
     assert app._remember(app.form.read(), values)
@@ -462,16 +510,17 @@ def test_defaults_and_last_settings_use_their_own_literal_values(window, tmp_pat
 
 def test_config_browse_and_compile_uses_edited_values(window, tmp_path, monkeypatch):
     app = launcher.Launcher(root=tmp_path)
+    monkeypatch.setattr(
+        launcher, "FileDialog", lambda *args, **kwargs: Mock(poll=lambda: str(fixture_config(CASE)))
+    )
     app._browse("config", False)
-    app.dialog.name.set(str(fixture_config(CASE)))
-    app.dialog.accept()
-    assert app.dialog.done
+    app._poll()
     observed = []
     original_build = launcher.build_program
 
-    def build(program, output, config, values):
+    def build(program, output, config, values, runner=None):
         observed.append(config)
-        return original_build(program, output, config, values)
+        return original_build(program, output, config, values, runner)
 
     monkeypatch.setattr(launcher, "build_program", build)
     assert app.variables["config"].get() == str(fixture_config(CASE))
@@ -491,6 +540,7 @@ def test_config_browse_and_compile_uses_edited_values(window, tmp_path, monkeypa
 @pytest.mark.parametrize("extension", [".c", ".elf"])
 def test_run_button_opens_existing_elf_without_compiling(window, tmp_path, monkeypatch, extension):
     app = launcher.Launcher(root=tmp_path)
+    assert app.read_config(fixture_config(CASE))
     app.variables["program"].set(str(CASE / f"main{extension}"))
     app.variables["output"].set(str(CASE) if extension == ".c" else "")
     for key in ("python", "cc", "objdump", "include", "libc"):
@@ -509,6 +559,7 @@ def test_run_button_opens_existing_elf_without_compiling(window, tmp_path, monke
 @pytest.mark.parametrize("problem", ["missing_elf", "missing_output", "bad_program", "busy"])
 def test_run_does_not_compile_missing_inputs(window, tmp_path, monkeypatch, problem):
     app = launcher.Launcher(root=tmp_path)
+    assert app.read_config(fixture_config(CASE))
     app.variables["program"].set(str(CASE / "main.c"))
     app.variables["output"].set(str(tmp_path / "missing"))
     if problem == "missing_output":
@@ -559,6 +610,7 @@ def test_poll_shows_error_once_and_restores_buttons(window, tmp_path, monkeypatc
 @pytest.mark.parametrize("problem", ["paths", "config", "yaml", "settings"])
 def test_preflight_failure_displays_message(window, tmp_path, monkeypatch, problem):
     app = launcher.Launcher(root=tmp_path)
+    assert app.read_config(fixture_config(CASE))
     monkeypatch.setattr(app, "_build", lambda *a: pytest.fail("must not compile"))
     if problem != "paths":
         app.variables["program"].set(str(CASE / "main.c"))
@@ -573,6 +625,39 @@ def test_preflight_failure_displays_message(window, tmp_path, monkeypatch, probl
     assert not app.busy and app.message is not None
     assert "error" in app.message[1].lower()
     assert not app.busy
+
+
+@pytest.mark.parametrize("action", ["compile", "run"])
+@pytest.mark.parametrize("path_kind", ["blank", "missing", "directory", "deleted"])
+def test_compile_and_run_require_config_file(window, tmp_path, monkeypatch, action, path_kind):
+    app = launcher.Launcher(root=tmp_path)
+    path = tmp_path / "selected.yaml"
+    if path_kind == "deleted":
+        app.save_config(str(path))
+        path.unlink()
+    elif path_kind == "directory":
+        app.variables["config"].set(str(tmp_path))
+    else:
+        app.variables["config"].set("  " if path_kind == "blank" else str(path))
+    monkeypatch.setattr(app, "_build", Mock())
+    monkeypatch.setattr(app, "_run", Mock())
+    getattr(app, action)()
+    assert not app.busy and app.message is not None
+    assert "Config file" in app.message[1]
+    app._build.assert_not_called()
+    app._run.assert_not_called()
+
+
+def test_generator_can_save_and_close_without_selected_config(window, tmp_path):
+    app = launcher.Launcher(root=tmp_path)
+    app.form.variables["bus", "request_latency"].set("7")
+    path = tmp_path / "generated.yaml"
+    app.save_config(str(path))
+    assert app.apply_config_path(required=True)
+    assert load_config(path).bus.request_latency == 7
+    app.variables["config"].set("")
+    app.close()
+    assert app.closed
 
 
 def test_worker_exception_dialog_is_deferred_to_poll(window, tmp_path, monkeypatch):
@@ -599,3 +684,48 @@ def test_long_log_is_preserved_but_dialog_is_bounded(window, tmp_path, monkeypat
     app._compile_error(log)
     assert app.log.get() == log
     assert len(app.message[1]) < 1300
+
+
+def test_assembly_command_ignores_c_library_settings(tmp_path):
+    settings = dict(python="python", cc="gcc", objdump="objdump", copyright="missing")
+    command = toolchain.compiler_command(tmp_path / "main.s", tmp_path, Config(), settings)
+    assert command[5:7] == ["gcc", "objdump"]
+    assert command[7:] == ["--imem-base", "0x0", "--dmem-base", "0x80000000"]
+
+
+def test_assembly_build_and_run_use_build_elf(window, tmp_path, monkeypatch):
+    source = tmp_path / "input.s"
+    source.write_text(".globl _start\n_start: nop\n", encoding="utf-8")
+    output = tmp_path / "build"
+    settings = dict(python="python", cc="gcc", objdump="objdump")
+
+    def run(command, **kwargs):
+        assert command[3] == str(source)
+        output.mkdir()
+        (output / "input.elf").write_bytes((CASE / "main.elf").read_bytes())
+        return subprocess.CompletedProcess(command, 0, "assembled\n", "")
+
+    monkeypatch.setattr(toolchain.subprocess, "run", run)
+    result = toolchain.build_program(str(source), str(output), Config(), settings)
+    assert result.ok and result.elf == output / "input.elf"
+    assert result.source_root == source.parent
+    app = launcher.Launcher(root=tmp_path)
+    assert app.read_config(fixture_config(CASE))
+    app.variables["program"].set(str(source))
+    app.variables["output"].set(str(output))
+    for key in ("python", "cc", "objdump", "include", "libc"):
+        app.variables[key].set("")
+    monkeypatch.setattr(launcher, "build_program", lambda *a: pytest.fail("must not compile"))
+    opened = []
+    monkeypatch.setattr(app, "_run", lambda result, config: opened.append(result))
+    app.run()
+    assert len(opened) == 1 and opened[0].elf == output / "input.elf"
+    assert opened[0].source_root == source.parent
+
+
+@pytest.mark.parametrize("extension", [".asm", ".S"])
+def test_unsupported_assembly_extensions_are_rejected(tmp_path, extension):
+    source = tmp_path / f"main{extension}"
+    source.write_text(".globl _start\n_start: nop\n", encoding="utf-8")
+    result = toolchain.build_program(str(source), str(tmp_path / "build"), Config(), {})
+    assert not result.ok and "choose an existing .c, .s or .elf file" in result.log

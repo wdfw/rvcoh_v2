@@ -1,4 +1,5 @@
 system:
+  seed: 0
   num_cores: 2
 cache:
   lookup_latency: 0

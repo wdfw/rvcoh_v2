@@ -34,7 +34,7 @@ def test_shared_line_ping_pong(protocol, cycles, reads, upgrades, writebacks):
     address = system.image.symbols["shared"]
     assert address % config.cache.line_size_bytes == 0
     for hart_id in range(2):
-        assert [data for owner, data in system.console.lines if owner == hart_id] == [
+        assert [data for owner, data in system.console.output_lines if owner == hart_id] == [
             b"2000",
             b"3000",
             b"2001000",

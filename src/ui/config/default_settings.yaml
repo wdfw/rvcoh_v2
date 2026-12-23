@@ -1,17 +1,16 @@
 paths:
-  program: ''
-  config: ''
-  output: ''
+  program: /mnt/d/RISC Emulator/rvoch-v2/example/hello_world/main.c
+  config: /mnt/d/RISC Emulator/rvoch-v2/example/hello_world/config.yaml
+  output: /mnt/d/RISC Emulator/rvoch-v2/example/hello_world/build
   python: /usr/bin/python3
   cc: /usr/bin/riscv64-unknown-elf-gcc
   objdump: /usr/bin/riscv64-unknown-elf-objdump
-  include: /mnt/d/RISC Emulator/rvoch-v2/.toolchains/picolibc/usr/lib/picolibc/riscv64-unknown-elf/include
-  libc: /mnt/d/RISC Emulator/rvoch-v2/.toolchains/picolibc/usr/lib/picolibc/riscv64-unknown-elf/lib/rv32im/ilp32/libc.a
-  linker: ''
-  startup: ''
-  copyright: /mnt/d/RISC Emulator/rvoch-v2/.toolchains/picolibc/usr/share/doc/picolibc-riscv64-unknown-elf/copyright
+  include: /usr/lib/picolibc/riscv64-unknown-elf/include
+  libc: /usr/lib/picolibc/riscv64-unknown-elf/lib/rv32im/ilp32/libc.a
+  copyright: /usr/share/doc/picolibc-riscv64-unknown-elf/copyright
 config:
   system:
+    seed: 0
     num_cores: 1
     max_cycles: null
     use_cache: true
@@ -31,12 +30,10 @@ config:
     associativity: 2
     lookup_latency: 0
     snoop_latency: 0
-    seed: 0
     replacement: LRU
   bus:
     request_latency: 1
     response_latency: 0
-    seed: 0
   display:
     address_format: 08x
   instruction:

@@ -130,7 +130,7 @@ def test_layout_selection_and_rendering_are_read_only(canvas, count):
     app.handle_key(pygame.K_h)
     before = snapshot(app.system)
     app.draw(surface, fonts)
-    assert app.hart_decimal[app.selected] and snapshot(app.system) == before
+    assert snapshot(app.system) == before
     app.handle_key(pygame.K_TAB)
     assert app.selected == 0
     app.handle_key(pygame.K_4)
@@ -159,10 +159,10 @@ def test_actual_atomic_case_runs_and_draws_without_changes(canvas, timer):
         app.update()
     # AMOs now pay read + write, changing both total time and the racy counter order.
     assert not app.message and system.finished and system.cycle == 11390
-    assert system.console.lines == [(0, b"Atomic: 200"), (0, b"Normal: 103")]
+    assert system.console.output_lines == [(0, b"Atomic: 200"), (0, b"Normal: 103")]
     app.draw(surface, fonts)
     app.reset()
-    assert system.console.lines == [] and system.active_transactions == []
+    assert system.console.output_lines == [] and system.active_transactions == []
     assert not system.bus.busy_lines
 
 
@@ -203,9 +203,9 @@ def test_instruction_labels_and_numeric_format():
     assert displayed_instruction(hart, system.active_transactions[0]).startswith("current:")
     system.run()
     assert displayed_instruction(hart, None) == "last: ecall"
-    assert format_word(0xFFFFFFFF, True).strip() == "-1"
-    assert format_word(42, False) == "0000002a"
-    assert format_word(0x80000000, True) == "-2147483648"
+    assert format_word(0xFFFFFFFF) == "ffffffff"
+    assert format_word(42) == "0000002a"
+    assert format_word(0x80000000) == "80000000"
 
 
 def snapshot(system):

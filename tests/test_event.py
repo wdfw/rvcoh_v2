@@ -20,8 +20,11 @@ def test_event_fields_and_optional_metadata():
         "component",
         "operation",
         "address",
+        "size",
+        "writer_hart_id",
     }
     assert event.component is None and event.operation is None and event.address is None
+    assert event.size is None and event.writer_hart_id is None
     assert not hasattr(event, "hart_status")
 
 

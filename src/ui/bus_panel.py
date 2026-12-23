@@ -29,7 +29,8 @@ def active_requests(system):
                 task.events[-1].component in (EventComponent.BUS, EventComponent.MEMORY)
                 or (
                     task.events[-1].component is EventComponent.CACHE
-                    and task.events[-1].operation in (
+                    and task.events[-1].operation
+                    in (
                         EventOperation.BUS_READ,
                         EventOperation.BUS_READ_EXCLUSIVE,
                         EventOperation.BUS_UPGRADE,
@@ -133,20 +134,21 @@ class BusPanel:
         surface.set_clip(rect.inflate(-4, -4).clip(clip))
         x, y, width = rect.left + PADDING, rect.top + PADDING, rect.width - 2 * PADDING
         try:
-            count = len(active_requests(self.system))
-            draw_text(surface, fonts.title, f"BUS  {count} in flight", (x, y), width=width)
+            draw_text(surface, fonts.title, "BUS", (x, y), width=width)
             y += 27
             coherent = isinstance(self.system.bus, SnoopBus)
             mode = self.system.config.system.protocol if coherent else "No coherence"
             draw_text(surface, fonts.small, f"Concurrent / {mode}", (x, y), DIM_TEXT, width)
             y += LINE_HEIGHT
-            draw_text(surface, fonts.small, "[↑↓]scroll [←→]page", (x, y), DIM_TEXT, width)
-            y += LINE_HEIGHT + 8
-            self.rows = max(1, (rect.bottom - PADDING - y) // LINE_HEIGHT)
-            self.scroll(0)
-            for text, color in self.lines()[self.offset : self.offset + self.rows]:
+            y += 8
+            footer_y = rect.bottom - PADDING - LINE_HEIGHT
+            self.rows = max(1, (footer_y - y) // LINE_HEIGHT)
+            lines = self.lines()
+            self.position.resize(self.rows, len(lines))
+            for text, color in lines[self.offset : self.offset + self.rows]:
                 draw_text(surface, fonts.small, text, (x, y), color, width)
                 y += LINE_HEIGHT
+            draw_text(surface, fonts.small, "[↑↓]scroll [←→]page", (x, footer_y), DIM_TEXT, width)
         finally:
             surface.set_clip(clip)
 

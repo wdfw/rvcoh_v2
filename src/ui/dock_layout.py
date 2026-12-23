@@ -36,7 +36,7 @@ class Split:
 class DockLayout:
     def __init__(self, count):
         harts = PageGroup(list(range(count)), 0)
-        self.root = Split(harts, PageGroup(["BUS", "DMEM", "Terminal"], "BUS"), ratio=0.7)
+        self.root = Split(harts, PageGroup(["BUS", "IMEM", "DMEM", "Terminal"], "BUS"), ratio=0.7)
         self.focused = harts
         self.maximized = None
         self.header = Rect(0, 0, 0, 0)

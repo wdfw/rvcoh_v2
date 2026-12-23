@@ -88,7 +88,10 @@ class SnoopBus(Bus):
             if line.dirty:
                 data = bytes(line.data)
             if write_back:
-                yield from self.dmem.request_write(address, data, size, write_byte=True)
+                yield from self.dmem.request_write(
+                    address, data, size, write_byte=True, writer_hart_id=cache.hart_id
+                )
+            cache.before_line_update(line)
             line.coherence_state = state
         if transaction is BusTransaction.UPGRADE:
             yield from self._transfer(transaction.value, address, size, response=True)
@@ -127,8 +130,13 @@ class SnoopBus(Bus):
                     continue
                 if line.dirty:
                     yield from self.dmem.request_write(
-                        address, bytes(line.data), cache.config.line_size_bytes, write_byte=True
+                        address,
+                        bytes(line.data),
+                        cache.config.line_size_bytes,
+                        write_byte=True,
+                        writer_hart_id=cache.hart_id,
                     )
+                cache.before_line_update(line)
                 line.coherence_state, _ = self.protocol.snoop(
                     line.coherence_state, BusTransaction.READ_EXCLUSIVE
                 )

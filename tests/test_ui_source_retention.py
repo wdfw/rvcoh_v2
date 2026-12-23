@@ -113,21 +113,23 @@ def test_location_header_reports_current_failure(canvas, monkeypatch, mode, mess
     calls = []
     monkeypatch.setattr(source_panel, "draw_text", lambda *a, **kw: calls.append(a))
     panel.draw(*canvas, rect)
-    header_y = rect.top + PADDING + 24
-    assert calls[1][2] == "main.c:30" and calls[1][3][1] == header_y
-    assert panel.rows == (rect.height - 2 * PADDING - 24 - LINE_HEIGHT) // LINE_HEIGHT
+    header_y = rect.top + PADDING + 2 * LINE_HEIGHT
+    assert calls[2][2] == "main.c:30" and calls[2][3][1] == header_y
+    assert panel.rows == (rect.height - 2 * PADDING - 4 * LINE_HEIGHT) // LINE_HEIGHT
     capacity = panel.rows
     app.system.harts[0].pc = 12
     calls.clear()
     panel.draw(*canvas, rect)
-    assert calls[1][2] == message and calls[1][3][1] == header_y
+    assert calls[2][2] == message and calls[2][3][1] == header_y
     assert panel.rows == capacity and panel.displayed_pc == 0
     assert any(call[2].startswith(">") and "line_30" in call[2] for call in calls)
-    assert calls[0][2].startswith("Code [")
+    assert calls[0][2] == "Code"
+    assert calls[1][2] == "follow: H0"
+    assert calls[-1][2].startswith("[Shift+C]")
     app.system.harts[0].pc = 4
     calls.clear()
     panel.draw(*canvas, rect)
-    assert calls[1][2] == "main.c:40" and panel.displayed_pc == 4
+    assert calls[2][2] == "main.c:40" and panel.displayed_pc == 4
 
 
 def test_no_history_error_is_in_location_header(canvas, monkeypatch):  # noqa: F811
@@ -138,5 +140,6 @@ def test_no_history_error_is_in_location_header(canvas, monkeypatch):  # noqa: F
     calls = []
     monkeypatch.setattr(source_panel, "draw_text", lambda *a, **kw: calls.append(a))
     app.source_panels[0].draw(*canvas, rect)
-    assert len(calls) == 2
-    assert calls[-1][2] == "lib.c:175 (source unavailable)"
+    assert len(calls) == 4
+    assert calls[2][2] == "lib.c:175 (source unavailable)"
+    assert calls[-1][2].startswith("[Shift+C]")

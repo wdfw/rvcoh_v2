@@ -12,9 +12,10 @@ from src.cache.coherent_cache import CoherentCache
 from src.config import load_config
 from src.memory.loader import ELFLoader
 from src.system import System
+from src.ui import mode_selector
 from src.ui.app import App
-from src.ui.mode_selector import MODES, current_mode
-from src.ui.theme import WINDOW_SIZE, Fonts
+from src.ui.mode_selector import MODES, ModeSelector, current_mode
+from src.ui.theme import BORDER, WINDOW_SIZE, Fonts
 from tests.program_paths import EXAMPLE_ROOT, MATMUL, fixture_config
 from tests.test_system import EXIT, NOP, make_system
 
@@ -81,15 +82,48 @@ def test_mouse_dropdown_selection_outside_close_and_locked_click(canvas):
 
 def test_keyboard_selection_consumes_enter_and_escape_without_running():
     app = App(make_system([NOP, *EXIT]))
-    app.handle_key(pygame.K_p)
+    app.handle_click(app.mode_selector.arrow_button.center)
     app.handle_key(pygame.K_DOWN)
     app.handle_key(pygame.K_RETURN)
     assert current_mode(app.system.config.system) == "Cache"
     assert app.system.cycle == 0 and not app.running and app.can_change_mode
-    app.handle_key(pygame.K_p)
+    app.handle_click(app.mode_selector.arrow_button.center)
     assert app.handle_key(pygame.K_ESCAPE)
     assert not app.mode_selector.opened
     assert not app.handle_key(pygame.K_ESCAPE)
+
+
+def test_p_does_not_open_or_toggle_mode_dropdown():
+    app = App(make_system([NOP, *EXIT]))
+    app.handle_key(pygame.K_p)
+    assert not app.mode_selector.opened
+    app.handle_click(app.mode_selector.arrow_button.center)
+    app.handle_key(pygame.K_p)
+    assert app.mode_selector.opened
+    assert app.system.cycle == 0 and not app.running
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+def test_arrow_block_stays_at_right_for_every_mode(canvas, monkeypatch, enabled):
+    surface, fonts = canvas
+    menu = ModeSelector()
+    position = menu.arrow_button.copy()
+    labels = []
+    original = mode_selector.draw_text
+
+    def record(*args, **kwargs):
+        labels.append(args[2])
+        original(*args, **kwargs)
+
+    monkeypatch.setattr(mode_selector, "draw_text", record)
+    for mode in MODES:
+        menu.draw(surface, fonts, mode, enabled)
+        assert menu.arrow_button == position
+        assert position.right == menu.button.right - 2
+        assert surface.get_at((position.x + 1, position.y + 1))[:3] == BORDER
+    assert all("[P]" not in label for label in labels)
+    menu.button.move_ip(80, 20)
+    assert menu.arrow_button == position.move(80, 20)
 
 
 def test_started_run_locks_even_before_first_cycle_until_explicit_reset():
@@ -154,7 +188,7 @@ def test_open_menu_is_read_only_and_preserves_elf_source(canvas):
     )
     app.change_mode("MESI")
     before = asdict(app.system.config.system)
-    app.handle_key(pygame.K_p)
+    app.handle_click(app.mode_selector.arrow_button.center)
     app.draw(*canvas)
     assert asdict(app.system.config.system) == before and app.system.cycle == 0
     source = app.system.image.source_at(app.system.image.symbols["main"])

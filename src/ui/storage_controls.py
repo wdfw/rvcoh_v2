@@ -3,11 +3,23 @@
 import pygame
 
 
+def visible_goto_controls(app):
+    for group in app.workspace.layout.visible_groups():
+        if group.active == "IMEM":
+            yield group, app.imem_panel.goto
+        elif group.active == "DMEM":
+            yield group, app.memory_panel.goto
+        elif isinstance(group.active, int) and app.cache_panels:
+            yield group, app.cache_panels[group.active].goto
+
+
 def home_focused(app):
-    """Restore tracking only for the selected cache, or home the selected DMEM."""
+    """Restore tracking in the focused storage panel."""
     page = app.workspace.layout.focused.active
     if page == "DMEM":
-        app.memory_panel.home()
+        app.memory_panel.home(app.selected)
+    elif page == "IMEM":
+        app.imem_panel.home(app.selected)
     elif isinstance(page, int) and app.cache_panels:
         if app.workspace.focused_cell != "hart":
             app.cache_panels[page].home()
@@ -34,10 +46,15 @@ def scroll_focused(app, delta, by_page=False):
         app.bus_panel.scroll(delta, by_page=by_page)
     elif page == "DMEM":
         app.memory_panel.resize(group.content)
+        app.memory_panel.sync(app.selected)
         if by_page:
             app.memory_panel.change_page(delta)
         else:
             app.memory_panel.scroll(delta)
+    elif page == "IMEM":
+        app.imem_panel.resize(group.content)
+        app.imem_panel.sync(app.selected)
+        app.imem_panel.scroll(delta, by_page=by_page)
     elif page == "Terminal":
         app.terminal_panel.scroll(-delta, by_page=by_page)
     elif isinstance(page, int):

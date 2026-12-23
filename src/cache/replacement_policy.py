@@ -3,7 +3,7 @@
 from abc import ABC, abstractmethod
 from random import Random
 
-from src.config.cache import DEFAULT_REPLACEMENT_SEED
+from src.config.system import DEFAULT_RANDOM_SEED
 
 
 class ReplacementPolicy(ABC):
@@ -25,7 +25,7 @@ class ReplacementPolicy(ABC):
 class RandomReplacementPolicy(ReplacementPolicy):
     """Choose a way uniformly; invalid-line preference belongs to the cache."""
 
-    def __init__(self, seed: int = DEFAULT_REPLACEMENT_SEED):
+    def __init__(self, seed: int = DEFAULT_RANDOM_SEED):
         self._seed = seed
         self._random = Random()
         self.reset()

@@ -22,8 +22,8 @@ def canvas(monkeypatch):
 
 def assert_pages(layout, count):
     pages = [page for group in layout.groups() for page in group.pages]
-    assert len(pages) == len(set(pages)) == count + 3
-    assert set(pages) == {*range(count), "BUS", "DMEM", "Terminal"}
+    assert len(pages) == len(set(pages)) == count + 4
+    assert set(pages) == {*range(count), "BUS", "IMEM", "DMEM", "Terminal"}
     assert all(group.active in group.pages for group in layout.groups())
 
 
@@ -38,6 +38,7 @@ def test_split_then_merge_and_collapse_empty_group(edge):
     assert len(layout.groups()) == 2
     layout.move_page("BUS", harts)
     layout.move_page("Terminal", harts)
+    layout.move_page("IMEM", harts)
     layout.move_page("DMEM", harts)
     assert isinstance(layout.root, PageGroup)
     assert layout.root.active == "DMEM"
@@ -169,7 +170,6 @@ def test_ellipsis_fits_and_overflow_stays_inside_panel(canvas):
         app.previous_regs[0],
         None,
         0,
-        False,
     )
     assert surface.get_at((29, 80))[:3] == (255, 0, 255)
     assert surface.get_at((210, 80))[:3] == (255, 0, 255)
@@ -207,7 +207,16 @@ def test_window_dispatches_mouse_resize_and_focus_events(canvas, monkeypatch):
             [pygame.event.Event(pygame.QUIT)],
         ]
     )
-    monkeypatch.setattr(pygame.event, "get", lambda: next(frames))
+
+    def events():
+        batch = next(frames)
+        for event in batch:
+            if event.type == pygame.VIDEORESIZE:
+                # Synthetic events do not resize SDL's surface like real WM events.
+                pygame.display.set_mode(event.size, pygame.RESIZABLE)
+        return batch
+
+    monkeypatch.setattr(pygame.event, "get", events)
     run_window(app, "Dock events")
     assert app.selected == 1
     assert not app.workspace.dragging

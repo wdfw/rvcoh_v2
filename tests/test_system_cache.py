@@ -68,9 +68,9 @@ def build(words, *, latency=0, cores=1, size=64, limit=None):
     config = Config(
         system=SystemConfig(num_cores=cores, max_cycles=limit),
         cache=CacheConfig(
-            capacity_bytes=size, line_size_bytes=16, associativity=1, latency=latency
+            capacity_bytes=size, line_size_bytes=16, associativity=1, lookup_latency=latency
         ),
-        bus=BusConfig(latency=2),
+        bus=BusConfig(request_latency=2, response_latency=0),
         dmem=DmemConfig(read_latency=3, write_latency=3),
         instruction=InstructionConfig(dict.fromkeys(DEFAULT_INSTRUCTION_LATENCIES, 1)),
     )
@@ -198,7 +198,7 @@ def test_two_harts_elf_coherent_memory_matches_direct_and_replays(cpu_latency, s
     cached, direct = System(config, loader), System(direct_config, loader)
     direct.run()
     expected = direct.dmem.peek(DMEM_BASE, len(direct.dmem), read_byte=True)
-    output = sorted(direct.console.drain_lines())
+    output = sorted(direct.console.take_output_lines())
     history = None
     for _ in range(2):
         while not cached.finished:
@@ -206,7 +206,7 @@ def test_two_harts_elf_coherent_memory_matches_direct_and_replays(cpu_latency, s
             check_invariants(cached.caches, cached.bus)
         assert not cached.failed
         assert [h.regs for h in cached.harts] == [h.regs for h in direct.harts]
-        assert sorted(cached.console.drain_lines()) == output
+        assert sorted(cached.console.take_output_lines()) == output
         if history is not None:
             assert cached.events == history
         history = list(cached.events)
@@ -240,9 +240,8 @@ def test_cached_single_hart_matches_direct_memory_and_replays(case, geometry, pr
             capacity_bytes=size,
             line_size_bytes=line_size_bytes,
             associativity=associativity,
-            seed=17,
         ),
-        system=SystemConfig(max_cycles=100000, protocol=protocol),
+        system=SystemConfig(max_cycles=100000, protocol=protocol, seed=17),
     )
     loader = ELFLoader(PROGRAMS / case / "main.elf")
     cached = System(config, loader)
@@ -252,8 +251,8 @@ def test_cached_single_hart_matches_direct_memory_and_replays(case, geometry, pr
     direct.run()
     assert cached.finished and direct.finished and not cached.failed and not direct.failed
     assert cached.harts[0].regs == direct.harts[0].regs
-    output = cached.console.drain_lines()
-    assert output == direct.console.drain_lines()
+    output = cached.console.take_output_lines()
+    assert output == direct.console.take_output_lines()
     expected = direct.peek(config.dmem.base_address, config.dmem.size, read_byte=True)
     assert cached.peek(config.dmem.base_address, config.dmem.size, read_byte=True) == expected
     events = list(cached.events)
@@ -261,4 +260,4 @@ def test_cached_single_hart_matches_direct_memory_and_replays(case, geometry, pr
     cached.reset()
     assert cached.run() == cycles
     assert cached.events == events
-    assert cached.console.drain_lines() == output
+    assert cached.console.take_output_lines() == output

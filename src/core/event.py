@@ -10,6 +10,7 @@ class EventComponent(Enum):
     CACHE = "cache"  # private Cache 或 CoherentCache
     BUS = "bus"  # Bus 傳輸與 coherence 仲裁
     MEMORY = "memory"  # IMEM／DMEM 存取
+    CONSOLE = "console"  # Per-Hart host input
 
 
 class EventOperation(Enum):
@@ -34,6 +35,8 @@ class Event:
     component: EventComponent | None = field(default=None, kw_only=True)  # 發出 Event 的元件
     operation: EventOperation | None = field(default=None, kw_only=True)  # 此階段的操作
     address: int | None = field(default=None, kw_only=True)  # 存取位址；EXECUTE 時為 PC
+    size: int | None = field(default=None, kw_only=True)  # Memory request range in bytes
+    writer_hart_id: int | None = field(default=None, kw_only=True)  # Peer writeback data owner
     start_cycle: int | None = field(default=None, init=False)  # actual start cycle
     completed_cycle: int | None = field(default=None, init=False)  # actual completion cycle
 

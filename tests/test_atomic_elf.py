@@ -51,7 +51,7 @@ def test_atomic_and_ordinary_counters(mode, cores):
     if cores == 1:
         assert normal == expected
     assert system.dmem.peek(system.image.symbols["completed_harts"], 4) == cores
-    assert system.console.lines == [
+    assert system.console.output_lines == [
         (0, f"Atomic: {expected}".encode()),
         (0, f"Normal: {normal}".encode()),
     ]

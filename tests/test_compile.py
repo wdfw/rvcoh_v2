@@ -36,7 +36,7 @@ def calls(monkeypatch):
 
     def run(command, **kwargs):
         commands.append(command)
-        if "-T" in command:
+        if "-T" in command and "-Wl,--require-defined=_start" not in command:
             ports = [Path(arg) for arg in command if arg.endswith("stdio_port.c")]
             assert len(ports) == 1 and ports[0].is_file()
         if "stdout" in kwargs:
@@ -57,7 +57,7 @@ def test_build_explicit_paths(inputs, calls):
     assert elf == output / "hello.world.elf"
     assert sorted(p.name for p in output.iterdir()) == sorted(
         [f"hello.world{suffix}" for suffix in compiler.ARTIFACT_SUFFIXES]
-        + ["PICOLIBC_COPYRIGHT", "stdio_port.c"]
+        + ["PICOLIBC_COPYRIGHT", "stdio_port.c", "stdio_port.h"]
     )
     assert str(source) in calls[0]
     assert calls[0][calls[0].index("-isystem") + 1] == str(options["include"])
@@ -130,7 +130,7 @@ def test_cli_usage_from_other_directory(tmp_path, arguments, code):
     assert result.returncode == code
     text = result.stdout + result.stderr
     assert "usage:" in text and "linker" in text and "libc" in text
-    assert "<source.c> <output>" in text and "[--copyright <copyright>]" in text
+    assert "<source.c|source.s> <output>" in text and "[--copyright <copyright>]" in text
     assert "[--linker <link.ld>]" in text and "--libc" not in text
     assert "[--imem-base <imem_base>]" in text and "[--dmem-base <dmem_base>]" in text
     assert "source_root" not in text
@@ -274,3 +274,84 @@ def test_cli_requires_both_bases_without_linker(inputs, monkeypatch, capsys, bas
     text = capsys.readouterr().err
     assert "usage:" in text and "required when --linker is omitted" in text
     assert not output.exists()
+
+
+def test_assembly_build_has_no_c_dependencies(inputs, calls):
+    source, output, options = inputs
+    source = source.with_suffix(".s")
+    source.write_text(".globl _start\n_start:\n  nop\n", encoding="utf-8")
+    options.pop("startup")
+    options.pop("linker")
+    for key in ("include", "libc", "copyright_file"):
+        options[key] = source.parent / "not-needed"
+    assert compiler.build(source, output, **options) == output / "hello.world.elf"
+    assert (output / source.name).read_bytes() == source.read_bytes()
+    assert sorted(path.name for path in output.iterdir()) == sorted(
+        [f"hello.world{suffix}" for suffix in compiler.ARTIFACT_SUFFIXES] + ["link.ld"]
+    )
+    assert len(calls) == 2
+    assert str(source) in calls[0]
+    assert "-Wl,--require-defined=_start" in calls[0]
+    assert "-S" not in calls[0] and "-include" not in calls[0]
+    assert not any("libc" in arg or "stdio_port" in arg for arg in calls[0])
+
+
+def test_assembly_cli_needs_only_tools_and_memory_bases(inputs, calls, monkeypatch):
+    source, output, options = inputs
+    source = source.with_suffix(".s")
+    source.write_text(".globl _start\n_start: nop\n", encoding="utf-8")
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "compile.py",
+            str(source),
+            str(output),
+            options["compiler"],
+            options["objdump"],
+            "--imem-base",
+            "0",
+            "--dmem-base",
+            "0x80000000",
+        ],
+    )
+    assert compiler.main() == 0
+    assert (output / "hello.world.elf").is_file()
+    assert not (output / "crt0.S").exists()
+
+
+@pytest.mark.parametrize("suffix", [".S", ".asm"])
+def test_only_lowercase_s_assembly_is_accepted(inputs, suffix):
+    source, output, options = inputs
+    source = source.with_suffix(suffix)
+    source.write_text(".globl _start\n_start: nop\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="existing .c or .s"):
+        compiler.build(source, output, **options)
+
+
+def test_assembly_failure_preserves_source_and_previous_artifacts(inputs, calls, monkeypatch):
+    source, output, options = inputs
+    source = source.with_suffix(".s")
+    source.write_text(".globl _start\n_start: nop\n", encoding="utf-8")
+    options.pop("startup")
+    compiler.build(source, output, **options)
+    before = {path.name: path.read_bytes() for path in output.iterdir()}
+
+    def fail(*args, **kwargs):
+        raise subprocess.CalledProcessError(1, "assembler")
+
+    monkeypatch.setattr(compiler, "_run", fail)
+    with pytest.raises(subprocess.CalledProcessError):
+        compiler.build(source, output, **options)
+    assert before == {path.name: path.read_bytes() for path in output.iterdir()}
+    assert source.read_text() == ".globl _start\n_start: nop\n"
+    with pytest.raises(ValueError, match="separate build folder"):
+        compiler.build(source, source.parent, **options)
+
+
+def test_c_still_requires_standard_library(inputs):
+    source, output, options = inputs
+    options.pop("include")
+    options.pop("libc")
+    with pytest.raises(ValueError, match="C compilation requires"):
+        compiler.build(source, output, **options)

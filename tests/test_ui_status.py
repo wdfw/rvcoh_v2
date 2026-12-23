@@ -16,7 +16,7 @@ from src.ui import cache_panel, hart_panel
 from src.ui.app import App
 from src.ui.cache_panel import CachePanel
 from src.ui.hart_status import hart_status, status_color
-from src.ui.theme import MISS_ROW, WINDOW_SIZE, Fonts
+from src.ui.theme import DIM_TEXT, HART_STAGE_COLORS, MISS_ROW, WINDOW_SIZE, Fonts, hart_color
 from tests.test_system import EXIT, LOAD, STORE, make_system
 from tests.test_ui_bus import coherent_system
 
@@ -42,11 +42,54 @@ def test_wait_palette_matches_original(status):
     assert status_color(status) == HART_STATUS_COLORS[status]
 
 
-@pytest.mark.parametrize(
-    "stage", ["IDLE", "FETCH", "DECODE", "EXECUTE", "MEMORY_ACCESS", "WRITE_BACK"]
-)
-def test_running_stage_palette_matches_original(stage):
-    assert status_color(stage) == HART_STATUS_COLORS["running"]
+def test_execution_stages_have_distinct_colors():
+    stages = [stage.value.upper() for stage, _ in hart_panel.STAGES]
+    assert set(HART_STAGE_COLORS) == set(stages)
+    assert len({status_color(stage) for stage in stages}) == len(stages)
+    assert status_color("IDLE") == HART_STATUS_COLORS["running"]
+    assert status_color("HIT") == HART_STATUS_COLORS["running"]
+
+
+@pytest.mark.parametrize("stage,label", hart_panel.STAGES)
+def test_heading_flow_and_summary_share_stage_color(monkeypatch, stage, label):
+    monkeypatch.setenv("SDL_VIDEODRIVER", "dummy")
+    pygame.display.init()
+    pygame.font.init()
+    surface = pygame.display.set_mode(WINDOW_SIZE)
+    hart = make_system(EXIT).harts[0]
+    hart.stage = stage
+    calls = []
+    original = hart_panel.draw_text
+
+    def record(surface, font, text, position, color=(232, 232, 232), width=None):
+        calls.append((text, color))
+        original(surface, font, text, position, color, width)
+
+    monkeypatch.setattr(hart_panel, "draw_text", record)
+    try:
+        fonts = Fonts()
+        hart_panel.draw_hart(
+            surface, fonts, pygame.Rect(0, 0, 1000, 400), hart, list(hart.regs), None, 0
+        )
+        expected = HART_STAGE_COLORS[stage.value.upper()]
+        assert (stage.value.upper(), expected) in calls
+        assert (label, expected) in calls
+        assert ("HART 0", hart_color(0)) in calls
+        for other, other_label in hart_panel.STAGES:
+            if other is not stage:
+                assert (other_label, DIM_TEXT) in calls
+        calls.clear()
+        hart_panel.draw_summary(
+            surface,
+            fonts,
+            pygame.Rect(0, 400, 1000, 50),
+            hart,
+            SimpleNamespace(source_at=lambda pc: None),
+        )
+        assert (stage.value.upper(), expected) in calls
+        assert hart.stage is stage
+    finally:
+        pygame.quit()
 
 
 @pytest.mark.parametrize("status", list(CacheStatus))

@@ -156,11 +156,11 @@ def test_nonzero_exit_does_not_stop_other_harts():
 
 def test_reset_one_hart_preserves_other_console_output():
     system = make_system(EXIT, cores=2)
-    system.console.write(0, b"first\npartial")
-    system.console.write(1, b"second\nremaining")
+    system.console.write_output(0, b"first\npartial")
+    system.console.write_output(1, b"second\nremaining")
     system.harts[0].reset()
-    assert system.console.drain_lines() == [(1, b"second")]
-    assert system.console.pending == {1: b"remaining"}
+    assert system.console.take_output_lines() == [(1, b"second")]
+    assert system.console.output_buffers == {1: b"remaining"}
 
 
 @pytest.mark.parametrize("cycles", [1, 3])
@@ -195,14 +195,14 @@ def test_reset_restores_elf_data_and_clears_bss_stack_and_console():
     system.imem.write(16, 0, 4)
     system.dmem.write(DMEM_BASE + 8, b"\xff" * 16, 16, write_byte=True)
     system.dmem.write(system.dmem.end_address - 4, 99, 4)
-    system.console.write(0, b"line\ntail")
+    system.console.write_output(0, b"line\ntail")
     system.reset()
     system.reset()
     assert system.imem.peek(16, 4) == 0x00700513
     assert system.peek(DMEM_BASE + 8, 4) == 7
     assert system.peek(DMEM_BASE + 12, 12, read_byte=True) == bytes(12)
     assert system.peek(system.dmem.end_address - 4, 4) == 0
-    assert system.console.lines == [] and system.console.pending == {}
+    assert system.console.output_lines == [] and system.console.output_buffers == {}
     assert system.harts[0].pc == 16 and system.harts[0].read_reg(10) == 0
 
 

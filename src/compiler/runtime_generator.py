@@ -1,4 +1,4 @@
-"""Generate the linker layout, Hart startup and Picolibc stdout device."""
+"""Generate the linker layout, Hart startup and Picolibc stdio devices."""
 
 from pathlib import Path
 
@@ -39,14 +39,79 @@ STARTUP = """# System initializes pc, sp, a0 (hartid), and a1 (num_cores).
     .section .text.start
     .global _start
 _start:
-    call main
+    call __rvcoh_start
     li a7, 93          # Exit with main's return value in a0.
     ecall
 1:  j 1b
 """
 
-STDIO_PORT = """/* Picolibc stdout device: forward each byte to the existing ECALL write. */
+STDIO_HEADER = """/* Hart-local stdin; standard Picolibc API, private stream state. */
+#ifndef RVCOH_STDIO_PORT_H
+#define RVCOH_STDIO_PORT_H
+#ifndef __ASSEMBLER__
 #include <stdio.h>
+FILE *__rvcoh_stdin(void);
+#undef stdin
+#define stdin (__rvcoh_stdin())
+#endif
+#endif
+"""
+
+STDIO_PORT = """/* Picolibc devices backed by per-Hart ECALL input and output. */
+#include <stdio.h>
+#include <stdarg.h>
+
+static int stdin_get(FILE *stream)
+{
+    (void)stream;
+    unsigned char character;
+    register int result __asm__("a0") = 0;
+    register unsigned char *buffer __asm__("a1") = &character;
+    register unsigned size __asm__("a2") = 1;
+    register unsigned number __asm__("a7") = 63;
+    __asm__ volatile("ecall"
+                     : "+r"(result)
+                     : "r"(buffer), "r"(size), "r"(number)
+                     : "memory");
+    return result == 1 ? character : result == 0 ? _FDEV_EOF : _FDEV_ERR;
+}
+
+FILE *__rvcoh_stdin(void)
+{
+    FILE *stream;
+    __asm__ volatile("mv %0, tp" : "=r"(stream));
+    return stream;
+}
+
+/* The generated startup reserves tp for the Hart's stack-local FILE.
+ * EOF, ungetc and scanf lookahead must never be shared between Harts. */
+extern int main(int, int);
+int __rvcoh_start(int hart_id, int num_cores)
+{
+    FILE input = FDEV_SETUP_STREAM(NULL, stdin_get, NULL, _FDEV_SETUP_READ);
+    __asm__ volatile("mv tp, %0" : : "r"(&input) : "tp", "memory");
+    return main(hart_id, num_cores);
+}
+
+int vscanf(const char *format, va_list args)
+{
+    return vfscanf(__rvcoh_stdin(), format, args);
+}
+
+int scanf(const char *format, ...)
+{
+    va_list args;
+    va_start(args, format);
+    int result = vfscanf(__rvcoh_stdin(), format, args);
+    va_end(args);
+    return result;
+}
+
+#undef getchar
+int getchar(void)
+{
+    return fgetc(__rvcoh_stdin());
+}
 
 static int stdout_put(char character, FILE *stream)
 {
@@ -101,7 +166,8 @@ def generate_startup(folder: str | Path) -> Path:
 
 
 def generate_stdio_port(folder: str | Path) -> Path:
-    """Write the stdout-only Picolibc device to stdio_port.c."""
+    """Write Picolibc devices and the Hart-local stdin header."""
+    _write(Path(folder) / "stdio_port.h", STDIO_HEADER)
     return _write(Path(folder) / "stdio_port.c", STDIO_PORT)
 
 

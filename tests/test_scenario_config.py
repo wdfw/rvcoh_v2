@@ -24,7 +24,14 @@ def test_matmul_explicitly_lists_all_config_fields():
         ("display", config.display),
     ):
         assert set(values[name]) == {field.name for field in fields(component)} - {"keeping_event"}
-    assert set(values["l1d"]) == {"size", "line_size", "assoc", "latency", "seed", "replacement"}
+    assert set(values["l1d"]) == {
+        "size",
+        "line_size",
+        "assoc",
+        "lookup_latency",
+        "snoop_latency",
+        "replacement",
+    }
     assert set(values["instruction"]) == {"latency"}
     assert values["instruction"]["latency"] == DEFAULT_INSTRUCTION_LATENCIES
 

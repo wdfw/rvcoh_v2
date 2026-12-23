@@ -8,8 +8,10 @@ from src.config.hart import (
     A2_REG,
     A7_REG,
     INSTRUCTION_SIZE,
+    STDIN_FD,
     STDOUT_FD,
     SYSCALL_EXIT,
+    SYSCALL_READ,
     SYSCALL_WRITE,
     WORD_MASK,
 )
@@ -46,8 +48,15 @@ def execute(instruction: Instruction, hart: "Hart") -> ExecutionResult:
             if instruction.op == "SC.W":
                 result.value = hart.read_reg(instruction.rs2)
         case (
-            "AMOSWAP.W" | "AMOADD.W" | "AMOXOR.W" | "AMOAND.W" | "AMOOR.W" |
-            "AMOMIN.W"  | "AMOMAX.W" | "AMOMINU.W"| "AMOMAXU.W"
+            "AMOSWAP.W"
+            | "AMOADD.W"
+            | "AMOXOR.W"
+            | "AMOAND.W"
+            | "AMOOR.W"
+            | "AMOMIN.W"
+            | "AMOMAX.W"
+            | "AMOMINU.W"
+            | "AMOMAXU.W"
         ):
             result.address = hart.read_reg(instruction.rs1)
             result.value = hart.read_reg(instruction.rs2)
@@ -134,6 +143,12 @@ def _ecall(hart: "Hart", result: ExecutionResult) -> None:
     if number == SYSCALL_EXIT:
         result.exit_code = hart.read_reg(A0_REG)
         result.next_pc = hart.pc
+    elif number == SYSCALL_READ:
+        fd = hart.read_reg(A0_REG)
+        if fd != STDIN_FD:
+            raise ValueError(hart._context(f"unsupported read fd: {fd}"))
+        result.stdin_address = hart.read_reg(A1_REG)
+        result.stdin_size = hart.read_reg(A2_REG)
     elif number == SYSCALL_WRITE:
         fd = hart.read_reg(A0_REG)
         if fd != STDOUT_FD:

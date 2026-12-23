@@ -14,10 +14,10 @@ from src.core.event import Event, EventComponent
 from src.memory.memory import DMEM_BASE, DataMemory
 
 
-def make_cache(size=64, line_size_bytes=16, associativity=2, latency=1, seed=7, base=DMEM_BASE):
+def make_cache(size=64, line_size_bytes=16, associativity=2, latency=1, base=DMEM_BASE):
     memory = DataMemory(DmemConfig(size=4096, read_latency=3, write_latency=3, base_address=base))
     bus = Bus(BusConfig(latency=2), memory)
-    cache = Cache(CacheConfig(size, line_size_bytes, associativity, latency, seed), bus)
+    cache = Cache(CacheConfig(size, line_size_bytes, associativity, lookup_latency=latency), bus)
     return cache, memory
 
 
@@ -119,8 +119,12 @@ def test_dirty_eviction_writes_back_before_fill(base):
 
 
 def test_invalid_way_first_then_random_victim_without_hit_updates():
-    cache, memory = make_cache(size=64, line_size_bytes=16, associativity=4, seed=7)
-    cache = Cache(replace(cache.config, replacement="RANDOM"), cache.bus)
+    cache, memory = make_cache(size=64, line_size_bytes=16, associativity=4)
+    cache = Cache(
+        replace(cache.config, replacement="RANDOM"),
+        cache.bus,
+        replacement_policy=RandomReplacementPolicy(7),
+    )
     for way in range(4):
         run(cache.request_read(DMEM_BASE + way * 16, 4))
         assert cache.lookup_line(DMEM_BASE + way * 16) is cache.sets[0][way]
@@ -199,7 +203,7 @@ def test_injected_replacement_policy_is_used_and_reset():
     bus = Bus(BusConfig(), memory)
     policy = RandomReplacementPolicy(seed=99)
     cache = Cache(
-        CacheConfig(capacity_bytes=64, line_size_bytes=16, associativity=4, seed=7),
+        CacheConfig(capacity_bytes=64, line_size_bytes=16, associativity=4),
         bus,
         hart_id=2,
         replacement_policy=policy,

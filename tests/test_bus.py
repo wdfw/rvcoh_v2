@@ -199,7 +199,7 @@ def test_stdout_bypasses_bus_and_memory_delays():
     finish_execute(task)
     _finish(task)
     assert hart.pc == 4 and hart.read_reg(10) == 3
-    assert hart.console.drain_lines() == [(0, b"hi")]
+    assert hart.console.take_output_lines() == [(0, b"hi")]
 
 
 def _run(task):

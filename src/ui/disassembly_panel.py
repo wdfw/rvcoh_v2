@@ -7,7 +7,18 @@ from src.config.hart import INSTRUCTION_SIZE
 from src.cpu.decoder import decode
 from src.ui.hart_panel import instruction_text
 from src.ui.scroll_position import ScrollPosition
-from src.ui.theme import BORDER, DIM_TEXT, HIGHLIGHT, LINE_HEIGHT, draw_text
+from src.ui.theme import DIM_TEXT, LINE_HEIGHT, PC_TEXT, draw_pc_background, draw_text
+
+
+def assembly_at(imem, address):
+    try:
+        word = imem.peek(address, INSTRUCTION_SIZE)
+    except (ValueError, IndexError):
+        return "(unreadable)"
+    try:
+        return instruction_text(decode(word))
+    except ValueError:
+        return f".word 0x{word:08x} (unsupported)"
 
 
 class DisassemblyPanel:
@@ -47,15 +58,7 @@ class DisassemblyPanel:
         self.follow_pc = False
 
     def line(self, address):
-        try:
-            word = self.hart.imem.peek(address, INSTRUCTION_SIZE)
-        except (ValueError, IndexError):
-            return "(unreadable)"
-        try:
-            assembly = instruction_text(decode(word))
-        except ValueError:
-            assembly = f".word 0x{word:08x} (unsupported)"
-        return assembly
+        return assembly_at(self.hart.imem, address)
 
     def draw(self, surface, fonts, rect, rows):
         self.rows = rows
@@ -70,14 +73,16 @@ class DisassemblyPanel:
             address = self.segment.address + index * INSTRUCTION_SIZE
             selected = address == self.hart.pc
             if selected:
-                pygame.draw.rect(surface, BORDER, (rect.left, y, rect.width, LINE_HEIGHT))
+                draw_pc_background(
+                    surface, pygame.Rect(rect.left, y, rect.width, LINE_HEIGHT), [self.hart.hart_id]
+                )
             text = f"{'>' if selected else ' '} {address:08x}  {self.line(address)}"
             draw_text(
                 surface,
                 fonts.small,
                 text,
                 (rect.left, y),
-                HIGHLIGHT if selected else DIM_TEXT,
+                PC_TEXT if selected else DIM_TEXT,
                 rect.width,
             )
             y += LINE_HEIGHT

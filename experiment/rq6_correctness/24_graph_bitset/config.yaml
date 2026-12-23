@@ -1,4 +1,5 @@
 system:
+  seed: 0
   num_cores: 4
   max_cycles: 2000000
   use_cache: true
@@ -19,10 +20,8 @@ cache:
   associativity: 4
   lookup_latency: 0
   snoop_latency: 0
-  seed: 0
   replacement: LRU
 bus:
   request_latency: 1
   response_latency: 0
-  seed: 0
 

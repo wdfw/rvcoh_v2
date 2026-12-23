@@ -6,7 +6,13 @@ from pathlib import Path
 from src.config import Config, parse_size
 from src.config.instruction import DEFAULT_INSTRUCTION_LATENCIES
 from src.ui.launcher_widgets import Value
-from src.ui.yaml_format import dump_yaml, merge_text, preserve_integer_literals, typed_values
+from src.ui.yaml_format import (
+    dump_yaml,
+    merge_text,
+    parse_integer,
+    preserve_integer_literals,
+    typed_values,
+)
 
 SIZE_FIELDS = {
     "imem": ("size",),
@@ -21,7 +27,7 @@ SECTIONS = {
     "system": (
         "System",
         "Execution",
-        "Choose the Hart count. Cache mode is selected in the simulator.",
+        "Choose the Hart count and random seed. Cache mode is selected in the simulator.",
     ),
     "imem": ("IMEM", "Instruction memory", "Address layout for executable instructions."),
     "dmem": ("DMEM", "Data memory", "Storage, access latency and each Hart's stack."),
@@ -38,16 +44,17 @@ FIELD_INFO = {
     "base_address": ("Base address", "Hexadecimal, e.g. 0x80000000"),
     "size": ("Memory size", "Byte size: 2^14 or 16KiB"),
     "stack_size": ("Stack per Hart", "Byte size: 2^12 or 4KiB"),
-    "capacity_bytes": ("Capacity", "Byte size: 2^10 or 1KiB"),
-    "line_size_bytes": ("Line size", "Byte size: 16B or 2^4"),
-    "associativity": ("Associativity", "Ways per set; power of two"),
+    "num_sets": ("Sets", "Number of sets; power of two"),
+    "capacity_bytes": ("Capacity", "Read only: Sets × Ways × Cache line size (bytes)."),
+    "line_size_bytes": ("Cache line size", "Bytes per line: 16B or 2^4"),
+    "associativity": ("Ways", "Cache lines per set; power of two"),
     "lookup_latency": ("Lookup latency", "Cycles per local cache access (hit or miss)"),
     "snoop_latency": ("Snoop latency", "Cycles for coherence lookup and state update"),
     "request_latency": ("Request latency", "Cycles to deliver a request / control message"),
     "response_latency": ("Response latency", "Cycles to return data / completion acknowledgement"),
     "read_latency": ("Read latency", "Cycles per read / LR"),
     "write_latency": ("Write latency", "Cycles per write / SC; AMO = read + write"),
-    "seed": ("Random seed", "Used by random selection"),
+    "seed": ("Random seed", "System-wide seed; random cache replacement uses seed + Hart ID"),
     "replacement": ("Replacement", "LRU or random victim selection"),
 }
 HIDDEN_SYSTEM_FIELDS = ("max_cycles", "use_cache", "protocol")
@@ -108,6 +115,20 @@ class ConfigForm:
         for section, values in self.defaults.items():
             if section == "instruction":
                 values = values["latency"]
+            elif section == "cache":
+                values = dict.fromkeys(
+                    (
+                        "num_sets",
+                        "associativity",
+                        "line_size_bytes",
+                        "capacity_bytes",
+                        *(
+                            key
+                            for key in values
+                            if key not in ("associativity", "line_size_bytes", "capacity_bytes")
+                        ),
+                    )
+                )
             for key in values:
                 self.variables[section, key] = Value()
         self.show(Config())
@@ -142,6 +163,45 @@ class ConfigForm:
                 defaults = defaults["latency"]
             for key in defaults:
                 self.variables[section, key].set(values[key])
+        cache = self._raw["cache"]
+        try:
+            capacity = parse_size(cache["capacity_bytes"])
+            line = parse_size(cache["line_size_bytes"])
+            ways = parse_integer(cache["associativity"])
+            sets, remainder = divmod(capacity, line * ways)
+            if remainder or sets < 1:
+                raise ValueError("cache must contain whole sets")
+            self.variables["cache", "num_sets"].set(sets)
+        except (ValueError, TypeError, ZeroDivisionError):
+            self.variables["cache", "num_sets"].set("")
+
+    def update_cache_capacity(self, *, strict=False):
+        """Derive data capacity from UI-only sets, ways and bytes per line."""
+        try:
+            values = (
+                ("Sets", parse_integer(self.variables["cache", "num_sets"].get().strip()), 1),
+                ("Ways", parse_integer(self.variables["cache", "associativity"].get().strip()), 1),
+                (
+                    "Cache line size",
+                    parse_size(self.variables["cache", "line_size_bytes"].get()),
+                    4,
+                ),
+            )
+            for name, value, minimum in values:
+                if value < minimum or value & (value - 1):
+                    raise ValueError(f"{name} must be a power of two, at least {minimum}")
+            capacity = values[0][1] * values[1][1] * values[2][1]
+            field = self.variables["cache", "capacity_bytes"]
+            try:
+                unchanged = parse_size(field.get()) == capacity
+            except ValueError:
+                unchanged = False
+            if not unchanged:
+                field.set(size_text(capacity))
+        except (ValueError, TypeError) as error:
+            if strict:
+                raise ValueError(f"cache geometry: {error}") from error
+            self.variables["cache", "capacity_bytes"].set("--")
 
     def read(self) -> Config:
         mapping = typed_values(self.field_literals(), self.schema)
@@ -152,8 +212,11 @@ class ConfigForm:
 
     def field_literals(self) -> dict:
         """Snapshot all raw strings, including settings without a visible field."""
+        self.update_cache_capacity(strict=True)
         literals = merge_text(self.schema, self._raw)
         for (section, key), variable in self.variables.items():
+            if (section, key) == ("cache", "num_sets"):
+                continue  # UI input only; existing YAML stores the computed capacity.
             values = literals[section]
             if section == "instruction":
                 values = values["latency"]

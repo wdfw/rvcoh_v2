@@ -27,7 +27,7 @@ def scene(monkeypatch):
     system.step()
     app = App(system)
     for index in range(60):
-        system.console.write(0, f"line {index}\n".encode())
+        system.console.write_output(0, f"line {index}\n".encode())
     surface, fonts = pygame.Surface((800, 400)), Fonts()
     app.draw(surface, fonts)
     yield app, surface, fonts

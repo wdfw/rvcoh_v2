@@ -1,6 +1,7 @@
 """Separate instruction and data memories with event-based data access."""
 
 from collections.abc import Generator
+from contextlib import contextmanager
 
 from src.config import DISPLAY_CONFIG
 from src.config.memory import DEFAULT_DMEM_BASE as DMEM_BASE
@@ -37,6 +38,7 @@ class Memory(MemoryPort):
         self._size = size
         self.read_latency = read_latency
         self.write_latency = write_latency
+        self._changes: set[int] | None = None
         self.reset()
 
     def __len__(self) -> int:
@@ -65,9 +67,25 @@ class Memory(MemoryPort):
         """Store an integer's low bytes, or exactly size bytes in byte mode."""
         offset = self._offset(address, size)
         data = encode_write_data(value, size, write_byte=write_byte)
-        for cell, byte in zip(self._data[offset : offset + size], data, strict=False):
+        for index, (cell, byte) in enumerate(
+            zip(self._data[offset : offset + size], data, strict=False)
+        ):
+            if self._changes is not None and cell.data != byte:
+                self._changes.add(address + index)
             cell.data = byte
             cell.state.reservations.clear()
+
+    @contextmanager
+    def track_changes(self):
+        """Collect changed byte addresses only while a caller observes execution."""
+        previous = self._changes
+        changes = self._changes = set()
+        try:
+            yield changes
+        finally:
+            self._changes = previous
+            if previous is not None:
+                previous.update(changes)
 
     def request_read(
         self, address: int, size: int, *, read_byte: bool = False
@@ -87,11 +105,14 @@ class Memory(MemoryPort):
         size: int,
         *,
         write_byte: bool = False,
+        writer_hart_id: int | None = None,
     ) -> Generator[Event, None, None]:
         """Yield a wait, then commit the store before returning to the caller."""
         cells = yield from self._acquire_cells(address, size, exclusive=False)
         try:
-            yield self._access_event("write", address, size)
+            event = self._access_event("write", address, size)
+            event.writer_hart_id = writer_hart_id
+            yield event
             self.write(address, value, size, write_byte=write_byte)
         finally:
             self._release_cells(cells, exclusive=False)
@@ -165,6 +186,7 @@ class Memory(MemoryPort):
             component=EventComponent.MEMORY,
             operation=EventOperation(operation),
             address=address,
+            size=size,
             message=(
                 f"{self._event_name} {operation} "
                 f"{DISPLAY_CONFIG.format_address(address)}, size={size}"

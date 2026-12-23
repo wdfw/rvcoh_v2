@@ -37,13 +37,13 @@ def test_real_elf_executes_to_success(case, cores, bus_latency, memory_latency):
         assert sum(event.required_cycles for event in events) == events[-1].completed_cycle
     assert system.cycle == max(event.completed_cycle for _, event in system.events)
     assert all(hart.exited and hart.exit_code == 0 for hart in harts)
-    output = system.console.drain_lines()
+    output = system.console.take_output_lines()
     cycles = system.cycle
     registers = [list(hart.regs) for hart in harts]
     data = dmem.peek(config.dmem.base_address, len(dmem), read_byte=True)
     system.reset()
     assert system.run() == cycles
-    assert system.console.drain_lines() == output
+    assert system.console.take_output_lines() == output
     assert [hart.regs for hart in harts] == registers
     assert dmem.peek(config.dmem.base_address, len(dmem), read_byte=True) == data
     lines = [[line for line in output if line[0] == i] for i in range(cores)]

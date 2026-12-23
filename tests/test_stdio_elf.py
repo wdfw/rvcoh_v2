@@ -54,19 +54,19 @@ def test_standard_stdout(cores, mode, monkeypatch):
     assert system.finished and not system.failed
     assert set(calls) == {(64, 1), (93, 0)}
     for hart in range(cores):
-        assert [data for owner, data in system.console.lines if owner == hart] == [
+        assert [data for owner, data in system.console.output_lines if owner == hart] == [
             f"Hello from Hart {hart}".encode(),
             b"OK",
             b"done",
         ]
-    assert system.console.pending == {}
+    assert system.console.output_buffers == {}
     assert len(TerminalPanel(system.console).lines()) == cores * 3
-    assert all(0 <= cycle <= system.cycle for _, cycle, _ in system.console.records)
+    assert all(0 <= row.cycle <= system.cycle for row in system.console.display_lines)
     if cores == 2 and mode == "MSI":
-        before = system.console.records.copy()
+        before = system.console.display_lines.copy()
         system.reset()
         system.run()
-        assert system.console.records == before
+        assert system.console.display_lines == before
 
 
 def test_standard_library_not_mini_lib():

@@ -7,15 +7,24 @@ from time import perf_counter
 import pygame
 
 from src.system import System
+from src.ui.arrow_repeat import ArrowRepeat
 from src.ui.bus_panel import BusPanel
 from src.ui.cache_panel import CachePanel
+from src.ui.edit_menu import EditMenu
 from src.ui.hart_panel import draw_hart
+from src.ui.imem_panel import ImemPanel
 from src.ui.memory_panel import MemoryPanel
 from src.ui.mode_selector import MODES, ModeSelector, current_mode
 from src.ui.source_panel import SourceFiles, SourcePanel
 from src.ui.speed_control import SpeedControl
-from src.ui.storage_controls import handle_code_key, home_focused, scroll_focused
+from src.ui.storage_controls import (
+    handle_code_key,
+    home_focused,
+    scroll_focused,
+    visible_goto_controls,
+)
 from src.ui.terminal_panel import TerminalPanel
+from src.ui.text_selection import TextSelection
 from src.ui.theme import (
     BACKGROUND,
     DIM_TEXT,
@@ -31,13 +40,14 @@ from src.ui.window import run_window as run_window
 from src.ui.workspace import Workspace
 
 SPACE_HOLD_MS = 500  # Space 持續按住超過此時間後，以設定的 cycles/s 執行
-KEY_HELP = (
-    "[Space]step/hold [Enter]run [R]reset [+/-]speed [Tab]hart [H]cell hex/dec [Esc]quit"
-)
+KEY_HELP = "[Space]step/hold [Enter]run [R]reset [+/-]speed [Tab]hart [Esc]quit"
 
 
 class App:
     def __init__(self, system, source_root: Path | None = None):
+        self.text_selection = TextSelection()
+        self.edit_menu = EditMenu()
+        self.arrow_repeat = ArrowRepeat()
         self.workspace = Workspace(len(system.harts))
         self.workspace.layout.arrange(WINDOW_SIZE)
         self.system = system
@@ -50,8 +60,6 @@ class App:
         self.space_pressed_at: int | None = None
         self.speed_control = SpeedControl()
         self.selected = 0
-        self.hart_decimal = [False for _ in system.harts]
-        self.memory_decimal = False
         self.message = ""
         self.mode_selector = ModeSelector()
         self.started = bool(
@@ -77,6 +85,7 @@ class App:
         self.mode_selector.opened = False
         if mode == current_mode(self.system.config.system):
             return
+        self.blur_goto()
         settings = replace(
             self.system.config.system,
             use_cache=mode != "No cache",
@@ -88,9 +97,45 @@ class App:
         self._create_storage_panels()
 
     def handle_click(self, position) -> None:
+        self.text_selection.clear()
+        target = next(
+            (
+                control
+                for group, control in visible_goto_controls(self)
+                if group.content.collidepoint(position) and control.hit(position)
+            ),
+            None,
+        )
+        for control in self.goto_controls():
+            if control is not target:
+                control.blur()
+        if target is not None:
+            if self.speed_control.editing:
+                self.speed_control.commit()
+            self.terminal_panel.input.blur()
+            self.mode_selector.opened = False
+            page = self.workspace.mouse_down(position)
+            if isinstance(page, int):
+                self.selected = page
+            target.click(position)
+            return
+        terminal = self.terminal_panel.input
+        visible = any(
+            g.active == "Terminal" and g.content.collidepoint(position)
+            for g in self.workspace.layout.visible_groups()
+        )
+        if visible:
+            if self.speed_control.editing:
+                self.speed_control.commit()
+            if terminal.click(position):
+                self.workspace.mouse_down(position)
+                return
+        else:
+            terminal.blur()
         if self.speed_control.rect.collidepoint(position):
             self.mode_selector.opened = False
             self.speed_control.begin_edit()
+            self.speed_control.entry.select_all_on_click(position)
             return
         if self.speed_control.editing:
             self.speed_control.commit()
@@ -106,6 +151,48 @@ class App:
             page = self.workspace.mouse_down(position)
             if isinstance(page, int):
                 self.selected = page
+            if self.workspace.resizing is None and self.workspace.pressed_tab is None:
+                self.text_selection.mouse_down(position)
+
+    def mouse_move(self, position):
+        for control in [*self.goto_controls(), self.terminal_panel.input, self.speed_control]:
+            if control.editing and control.entry.drag_to(position):
+                return
+        if not self.text_selection.mouse_move(position):
+            self.workspace.mouse_move(position)
+
+    def mouse_up(self, position):
+        self.mouse_move(position)
+        for control in [*self.goto_controls(), self.terminal_panel.input, self.speed_control]:
+            control.entry.dragging = False
+        self.text_selection.mouse_up(position)
+        self.workspace.mouse_up(position)
+
+    def open_edit_menu(self, position):
+        target = None
+        for group, control in visible_goto_controls(self):
+            if group.content.collidepoint(position) and control.field.collidepoint(position):
+                if not control.editing:
+                    self.handle_click(position)
+                target = control.entry
+                break
+        terminal = self.terminal_panel.input
+        terminal_visible = any(
+            g.active == "Terminal" for g in self.workspace.layout.visible_groups()
+        )
+        if (
+            terminal_visible
+            and terminal.field.collidepoint(position)
+            and terminal.target is not None
+        ):
+            if not terminal.editing:
+                self.handle_click(position)
+            target = terminal.entry
+        if self.speed_control.rect.collidepoint(position):
+            if not self.speed_control.editing:
+                self.handle_click(position)
+            target = self.speed_control.entry
+        self.edit_menu.open(position, target or self.text_selection)
 
     def step(self) -> None:
         if self.message or self.system.finished:
@@ -115,12 +202,19 @@ class App:
         self.started = True
         self.mode_selector.opened = False
         self._remember_state()
+        self.memory_panel.record_accesses()
         for panel in self.source_panels:
             panel.remember_location()
-        try:
-            self.system.step()
-        except Exception as error:  # 模擬錯誤顯示在視窗，保留現場供檢視或 reset
-            self.message = f"{type(error).__name__}: {error}"
+        with self.system.dmem.track_changes() as changes:
+            try:
+                self.system.step()
+            except Exception as error:  # 模擬錯誤顯示在視窗，保留現場供檢視或 reset
+                self.message = f"{type(error).__name__}: {error}"
+        self.memory_panel.record_changes(changes, self.system.cycle)
+        self.memory_panel.record_accesses()
+        self.terminal_panel.input.sync()
+        for panel in self.cache_panels:
+            panel.record_updates(self.system.cycle)
         for panel in self.source_panels:
             panel.remember_location()
         if self.message or self.system.finished:
@@ -128,10 +222,14 @@ class App:
             self.space_pressed_at = None
 
     def reset(self) -> None:
+        self.arrow_repeat.clear()
+        self.text_selection.clear()
+        self.edit_menu.close()
         self.running = False
         self.space_pressed_at = None
         self.speed_control.reset_clock()
         self.system.reset()
+        self.terminal_panel.input.reset()
         self.terminal_panel.offset = 0
         self.bus_panel.offset = 0
         self.started = False
@@ -141,7 +239,8 @@ class App:
             panel.reset()
         for panel in self.source_panels:
             panel.reset()
-        self.memory_panel.home()
+        self.memory_panel.reset()
+        self.imem_panel.reset()
         self._remember_state()
 
     def toggle_run(self) -> None:
@@ -175,7 +274,16 @@ class App:
             self.workspace.select(hart_id)
 
     def handle_key(self, key: int, modifiers=0) -> bool:
-        if self.speed_control.handle_key(key):
+        if self.edit_menu.handle(pygame.event.Event(pygame.KEYDOWN, key=key, mod=modifiers)):
+            return True
+        goto = self.focused_goto()
+        if goto is not None and goto.handle_key(key, modifiers):
+            return True
+        if self.terminal_panel.input.handle_key(key, modifiers):
+            return True
+        if self.speed_control.handle_key(key, modifiers):
+            return True
+        if self.text_selection.key(key, modifiers):
             return True
         if self._handle_mode_key(key):
             return True
@@ -191,8 +299,6 @@ class App:
             self.change_speed(1)
         elif key in (pygame.K_MINUS, pygame.K_KP_MINUS):
             self.change_speed(-1)
-        elif key == pygame.K_h:
-            self._toggle_number_base()
         elif key == pygame.K_TAB:
             self.select((self.selected + 1) % len(self.system.harts))
         elif pygame.K_1 <= key <= pygame.K_4:
@@ -202,7 +308,11 @@ class App:
         return True
 
     def update(self) -> None:
+        self.terminal_panel.input.sync()
         now = pygame.time.get_ticks()
+        repeated = self.arrow_repeat.poll(now)
+        if repeated is not None:
+            self.handle_key(repeated, pygame.key.get_mods())
         if self.space_pressed_at is not None:
             if now - self.space_pressed_at > SPACE_HOLD_MS and not self.running:
                 self.running = True
@@ -218,6 +328,12 @@ class App:
             self.step()
 
     def draw(self, surface, fonts: Fonts) -> None:
+        with self.text_selection.capture(surface):
+            self._draw(surface, fonts)
+        self.edit_menu.draw(surface, fonts.small)
+
+    def _draw(self, surface, fonts):
+        self.focused_goto()  # Release editors whose tab was hidden or moved.
         surface.fill(BACKGROUND)
         layout = self.workspace.layout
         layout.arrange(surface.get_size())
@@ -230,8 +346,10 @@ class App:
                 self.bus_panel.draw(surface, fonts, group.content)
             elif group.active == "Terminal":
                 self.terminal_panel.draw(surface, fonts, group.content)
+            elif group.active == "IMEM":
+                self.imem_panel.draw(surface, fonts, group.content, self.selected)
             else:
-                self.memory_panel.draw(surface, fonts, group.content, self.memory_decimal)
+                self.memory_panel.draw(surface, fonts, group.content, self.selected)
         self.workspace.draw_tabs(surface, fonts)
         self.workspace.draw_overlay(surface, fonts)
         self.mode_selector.draw(
@@ -239,11 +357,15 @@ class App:
         )
 
     def _create_storage_panels(self):
+        self.text_selection.clear()
+        self.edit_menu.close()
         system = self.system
         self.cache_panels = [CachePanel(cache, system.image.symbols) for cache in system.caches]
         self.memory_panel = MemoryPanel(system)
+        self.imem_panel = ImemPanel(system)
         self.bus_panel = BusPanel(system)
         self.terminal_panel = TerminalPanel(system.console)
+        self.terminal_panel.input.sync()
         self.source_panels = [
             SourcePanel(system.image, hart, self.sources) for hart in system.harts
         ]
@@ -251,40 +373,52 @@ class App:
 
     def scroll(self, position, delta):
         for group in self.workspace.layout.visible_groups():
+            if group.active == "DMEM" and group.content.collidepoint(position):
+                self.memory_panel.resize(group.content)
+                self.memory_panel.sync(self.selected)
+                self.memory_panel.scroll(-delta * 3)
+                return
+            if group.active == "IMEM" and group.content.collidepoint(position):
+                self.imem_panel.resize(group.content)
+                self.imem_panel.sync(self.selected)
+                self.imem_panel.scroll(-delta * 3)
+                return
             if group.active == "Terminal" and group.content.collidepoint(position):
                 self.terminal_panel.scroll(delta * 3)
                 return
         self.workspace.scroll_tabs(position, delta)
 
-    def _number_target(self):
-        group = self.workspace.layout.focused
-        cell = self.workspace.focused_cell
-        if isinstance(group.active, int) and cell == "hart":
-            return group.active
-        if group.active == "DMEM" and cell == "content":
-            return "DMEM"
-        return None
+    def input_text(self, text):
+        goto = self.focused_goto()
+        if goto is not None:
+            goto.input_text(text)
+        elif self.speed_control.editing:
+            self.speed_control.input_text(text)
+        else:
+            self.terminal_panel.input.input_text(text)
 
-    def _toggle_number_base(self):
-        target = self._number_target()
-        if isinstance(target, int):
-            self.hart_decimal[target] = not self.hart_decimal[target]
-        elif target == "DMEM":
-            self.memory_decimal = not self.memory_decimal
+    def goto_controls(self):
+        return [
+            self.imem_panel.goto,
+            self.memory_panel.goto,
+            *(panel.goto for panel in self.cache_panels),
+        ]
 
-    def _selected_number_base(self):
-        target = self._number_target()
-        if isinstance(target, int):
-            return "dec" if self.hart_decimal[target] else "hex"
-        if target == "DMEM":
-            return "dec" if self.memory_decimal else "hex"
-        return "--"
+    def blur_goto(self):
+        for control in self.goto_controls():
+            control.blur()
+
+    def focused_goto(self):
+        visible = {control for _, control in visible_goto_controls(self)}
+        focused = None
+        for control in self.goto_controls():
+            if control not in visible:
+                control.blur()
+            elif control.focused:
+                focused = control
+        return focused
 
     def _handle_mode_key(self, key: int) -> bool:
-        if key == pygame.K_p:
-            if self.can_change_mode:
-                self.mode_selector.toggle(current_mode(self.system.config.system))
-            return True
         if self.mode_selector.opened and key not in (pygame.K_r, pygame.K_q):
             mode = self.mode_selector.key(key)
             if mode is not None:
@@ -337,7 +471,6 @@ class App:
             self.previous_regs[hart_id],
             task,
             self.system.cycle,
-            self.hart_decimal[hart_id],
         )
         self.source_panels[hart_id].draw(surface, fonts, self.workspace.code_cells(group)[1])
         if self.cache_panels:
@@ -346,7 +479,6 @@ class App:
                 fonts,
                 cache_rect,
                 task,
-                False,
                 False,
             )
         else:
@@ -357,20 +489,24 @@ class App:
     def _draw_header(self, surface, fonts, rect) -> None:
         draw_panel(surface, rect)
         mode = "Finished" if self.system.finished else "Running" if self.running else "Paused"
-        base = self._selected_number_base()
         x, y = rect.left + PADDING, rect.top + PADDING
         draw_text(surface, fonts.title, f"Cycle {self.system.cycle}", (x, y), width=150)
         draw_text(surface, fonts.title, mode, (392, y), width=96)
         self.speed_control.draw(surface, fonts)
-        draw_text(surface, fonts.small, f"cycles/s  {base}", (588, y + 3), width=130)
-        detail = self.message or KEY_HELP
+        draw_text(surface, fonts.small, "cycles/s", (588, y + 3), width=90)
+        waiting = self.terminal_panel.input.candidates()
+        detail = self.message or (
+            "Input waiting (Terminal): " + ", ".join(f"H{hart}" for hart in waiting)
+            if waiting
+            else KEY_HELP
+        )
         draw_text(
             surface,
             fonts.small,
             detail,
-            (726, y + 3),
+            (686, y + 3),
             ERROR_TEXT if self.message else DIM_TEXT,
-            rect.right - 734,
+            rect.right - 694,
         )
 
     def _draw_placeholder(self, surface, fonts, rect, title, text) -> None:

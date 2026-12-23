@@ -9,6 +9,7 @@ DEFAULT_MAX_CYCLES = None  # no execution limit unless configured
 MAX_NUM_CORES = 256  # maximum supported Hart count
 DEFAULT_USE_CACHE = True  # 是否使用每個 Hart 的 private Cache
 DEFAULT_PROTOCOL = "MSI"  # Cache coherence protocol
+DEFAULT_RANDOM_SEED = 0  # Reproducible random choices across the system.
 
 
 @dataclass(frozen=True)
@@ -20,8 +21,10 @@ class SystemConfig:
     use_cache: bool = DEFAULT_USE_CACHE
     protocol: str = DEFAULT_PROTOCOL
     keeping_event: int | None = None  # Maximum completed raw events; None keeps all.
+    seed: int = DEFAULT_RANDOM_SEED
 
     def validate(self) -> None:
+        require_int("system.seed", self.seed, 0)
         require_int("system.num_cores", self.num_cores, 1)
         if self.num_cores > MAX_NUM_CORES:
             raise ValueError(f"system.num_cores must be at most {MAX_NUM_CORES}")

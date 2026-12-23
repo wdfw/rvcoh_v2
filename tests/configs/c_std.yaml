@@ -1,4 +1,5 @@
 system:
+  seed: 0
   num_cores: 1 # 單核測試標準 C library，不涉及多核 library state
   protocol: MSI # 啟用 coherence Cache
   use_cache: true # 結果可能留在 dirty Cache

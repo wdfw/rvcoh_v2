@@ -76,7 +76,7 @@ def test_terminal_manual_position_does_not_shift_on_new_output(scene):  # noqa: 
     app.draw(surface, fonts)
     app.handle_key(pygame.K_LEFT)
     before = panel_position(app, "Terminal")
-    app.system.console.write(0, b"new output\n")
+    app.system.console.write_output(0, b"new output\n")
     app.draw(surface, fonts)
     assert panel_position(app, "Terminal") == before
     app.handle_key(pygame.K_END)
