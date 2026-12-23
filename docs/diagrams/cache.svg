@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="740" viewBox="0 0 1200 740" role="img" aria-labelledby="title desc">
+  <title id="title">Set-associative cache model</title>
+  <desc id="desc">A 32-bit byte address selects a set and compares tags across ways. This example has 32 sets, 2 ways, and 16 bytes per line: 23 tag bits, 5 set bits, and 4 offset bits. Hits select a way; misses select a victim, write back if dirty, and fill a complete line through the Bus.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto-start-reverse"><path d="M0 0L8 4L0 8Z" fill="#087d8c"/></marker>
+    <pattern id="bits" width="35" height="50" patternUnits="userSpaceOnUse" x="40" y="90"><path d="M0 0V50" stroke="#fff" stroke-width="1.5"/></pattern>
+    <style>text{font-family:DejaVu Sans,Arial,sans-serif;fill:#203448;font-size:17px}.title{font-size:28px;font-weight:bold}.head{font-size:20px;font-weight:bold}.small{font-size:14px;fill:#53677a}.node{stroke:#7b94ac;stroke-width:2;rx:10}.link{fill:none;stroke:#087d8c;stroke-width:2;marker-end:url(#arrow)}</style>
+  </defs>
+  <rect width="1200" height="740" fill="#f6f9fc"/>
+  <text x="30" y="40" class="title">Private L1 D-cache</text>
+  <text x="30" y="67" class="small">Example: 32 sets x 2 ways x 16 bytes = 1 KiB data</text>
+  <rect x="40" y="90" width="805" height="50" fill="#a9cfee"/>
+  <rect x="845" y="90" width="175" height="50" fill="#c8b8e9"/>
+  <rect x="1020" y="90" width="140" height="50" fill="#a3dce0"/>
+  <rect x="40" y="90" width="1120" height="50" fill="url(#bits)" stroke="#7b94ac"/>
+  <path d="M40 149V159H845V149M845 166V176H1020V166M1020 149V159H1160V149" fill="none" stroke="#53677a"/>
+  <text x="442" y="183" text-anchor="middle">Tag [31:9] / 23 bits / block identity</text>
+  <text x="932" y="199" text-anchor="middle" class="small">Set [8:4] / 5 bits</text>
+  <text x="1090" y="183" text-anchor="middle" class="small">Offset [3:0] / 4 bits</text>
+  <rect x="40" y="275" width="210" height="85" class="node" fill="#dfeefc"/>
+  <text x="145" y="308" text-anchor="middle" class="head">Address decode</text><text x="145" y="337" text-anchor="middle">Tag / Set / Offset</text>
+  <path d="M250 315H310" class="link"/>
+  <rect x="310" y="235" width="400" height="170" class="node" fill="#fff"/>
+  <text x="330" y="262" class="head">Selected Set</text>
+  <rect x="330" y="279" width="360" height="45" fill="#eae6fa" stroke="#7b94ac"/>
+  <rect x="330" y="339" width="360" height="45" fill="#eae6fa" stroke="#7b94ac"/>
+  <path d="M410 279V324M500 279V324M410 339V384M500 339V384" stroke="#7b94ac"/>
+  <text x="341" y="307">Way 0</text><text x="424" y="307">Tag</text><text x="513" y="307">State + 16B data</text>
+  <text x="341" y="367">Way 1</text><text x="424" y="367">Tag</text><text x="513" y="367">State + 16B data</text>
+  <path d="M710 315H770" class="link"/>
+  <rect x="770" y="275" width="390" height="85" class="node" fill="#fff0d6"/>
+  <text x="965" y="306" text-anchor="middle" class="head">Tag match + permission check</text><text x="965" y="337" text-anchor="middle">Lookup latency L</text>
+  <rect x="40" y="590" width="250" height="95" class="node" fill="#e1f1e5"/>
+  <text x="165" y="622" text-anchor="middle" class="head">Selected Way + Offset</text><text x="165" y="651" text-anchor="middle">Read bytes / update bytes</text><text x="165" y="674" text-anchor="middle" class="small">Return to Hart</text>
+  <path d="M1120 360V445H165V590" class="link"/>
+  <text x="270" y="434" class="small">Hit with permission</text>
+  <rect x="350" y="495" width="290" height="95" class="node" fill="#fff0d6"/>
+  <text x="495" y="527" text-anchor="middle" class="head">Victim / permission logic</text><text x="495" y="556" text-anchor="middle">Invalid first, then LRU / RANDOM</text><text x="495" y="579" text-anchor="middle" class="small">Upgrade keeps the current line</text>
+  <path d="M965 360V415H495V495" class="link"/>
+  <text x="800" y="402" class="small">Miss / upgrade</text>
+  <rect x="770" y="495" width="390" height="95" class="node" fill="#dfeefc"/>
+  <text x="965" y="527" text-anchor="middle" class="head">Bus / SnoopBus</text><text x="965" y="556" text-anchor="middle">Dirty eviction / line fill / upgrade</text><text x="965" y="579" text-anchor="middle" class="small">Write-back + write-allocate</text>
+  <path d="M640 545H770" class="link"/><path d="M965 590V650H690V405" class="link"/>
+  <text x="788" y="675" class="small">Fill data / update Tag + State</text>
+  <text x="30" y="721" class="small">Way is selected by a valid Tag match, not by address bits. One cache line occupies one Way in one Set.</text>
+</svg>

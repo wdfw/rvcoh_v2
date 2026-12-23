@@ -6,6 +6,20 @@ RVCOH v2是RISC-V多核心視覺化模擬器，支援RV32IMA指令集與Cache一
 
 ![RVCOH v2執行畫面](docs/images/hello-code.png)
 
+## 模擬架構
+
+| 項目 | 規格 |
+| --- | --- |
+| CPU | 32-bit RISC-V，支援1～4個Hart；每個Hart具有獨立PC與32個32-bit整數暫存器，`x0`固定為0 |
+| 指令集 | RV32I基本整數指令、M乘除法與A原子操作，共58種指令；指令長度固定為32-bit |
+| 執行模型 | 各Hart循序經過Fetch、Decode、Execute、Memory Access與Write Back；同一Hart的指令不重疊執行，不是五級管線CPU |
+| 記憶體 | 32-bit記憶體架構，所有Hart共用分離的指令記憶體IMEM與資料記憶體DMEM；資料採little-endian、以Byte定址，支援8／16／32-bit的load／store |
+| Cache層級 | 每個Hart一個私有L1資料Cache；沒有L1指令Cache、L2或L3，取指直接讀取IMEM |
+| Cache組織 | Set-associative、write-back、write-allocate；可設定Set數、Way數與Cache line大小，支援LRU或Random等快取替換策略 |
+| 互連與一致性 | 私有Cache經Bus連接共享DMEM；可選無一致性的Cache模式，或透過SnoopBus模擬MSI、MESI、MOESI；No cache模式則略過Cache |
+
+目前不支援RV64、壓縮指令C或浮點指令F／D。RV32I中的EBREAK尚未實作；ECALL提供模擬器的輸入、輸出與結束服務，完整清單見[支援指令](docs/instructions.md)。
+
 ## 功能
 
 - 支援1～4個Hart，以及單步、連續執行與暫停控制。
@@ -61,7 +75,13 @@ sudo apt install -y picolibc-riscv64-unknown-elf
 python3 -m pip install --user -r requirements.txt
 ```
 
-套件安裝遇到問題時，請見[安裝說明](docs/usage.md#python套件安裝)。
+若Ubuntu顯示`externally-managed-environment`，可明確允許使用者層級安裝：
+
+```bash
+python3 -m pip install --user --break-system-packages -r requirements.txt
+```
+
+此選項略過系統Python的套件管理限制；使用者套件仍可能影響同帳號執行的其他Python程式。參見[pip安裝選項](https://pip.pypa.io/en/stable/cli/pip_install/#cmdoption-break-system-packages)。
 
 ## 開始使用
 
@@ -102,3 +122,5 @@ python3 -B -m src.main
 
 - [使用指南](docs/usage.md)：完整設定、面板操作與鍵盤控制。
 - [支援指令](docs/instructions.md)：指令語法、行為與ECALL參數。
+- [UI開發手冊](docs/development-ui.md)：供agent使用的介面架構、修改流程與驗證方式。
+- [Emulator開發手冊](docs/development-emulator.md)：核心架構、事件時序、延遲擴充與改良方向。

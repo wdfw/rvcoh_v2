@@ -40,7 +40,7 @@ from src.ui.window import run_window as run_window
 from src.ui.workspace import Workspace
 
 SPACE_HOLD_MS = 500  # Space 持續按住超過此時間後，以設定的 cycles/s 執行
-KEY_HELP = "[Space]step/hold [Enter]run [R]reset [+/-]speed [Tab]hart [Esc]quit"
+KEY_HELP = "[Space]step/hold [Enter]run [R]reset [+/-]speed [Esc]quit"
 
 
 class App:
@@ -299,8 +299,6 @@ class App:
             self.change_speed(1)
         elif key in (pygame.K_MINUS, pygame.K_KP_MINUS):
             self.change_speed(-1)
-        elif key == pygame.K_TAB:
-            self.select((self.selected + 1) % len(self.system.harts))
         elif pygame.K_1 <= key <= pygame.K_4:
             self.select(key - pygame.K_1)
         else:

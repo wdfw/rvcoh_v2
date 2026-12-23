@@ -67,6 +67,21 @@ def test_initial_follow_and_idle_preserve_last_position(app, canvas):
     assert storage_snapshot(app.system) == before
 
 
+@pytest.mark.parametrize("hart_id", [0, 1])
+@pytest.mark.parametrize("following", [True, False])
+def test_follow_label_names_panel_hart(app, canvas, monkeypatch, hart_id, following):
+    from src.ui import cache_panel
+
+    panel = app.cache_panels[hart_id]
+    panel.follow_events = following
+    texts = []
+    monkeypatch.setattr(cache_panel, "draw_text", lambda *args: texts.append(args[2]))
+    surface, fonts = canvas
+    panel.draw(surface, fonts, pygame.Rect(0, 0, 760, 240), None, False)
+    info = next(text for text in texts if "filter:" in text)
+    assert info.endswith(f"follow: H{hart_id}" if following else "follow: off")
+
+
 def test_follow_matching_way_and_snoop_changes(app, canvas):
     panel = app.cache_panels[0]
     tag, _, _ = panel.cache.decode_address(DMEM_BASE + 24 * 16)

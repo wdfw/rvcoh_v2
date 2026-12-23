@@ -232,7 +232,7 @@ class MemoryPanel:
             draw_text(
                 surface,
                 fonts.small,
-                "[↑↓]scroll [←→]page [Home]follow",
+                "" if self.goto.error else "[↑↓]scroll [←→]page [Home]follow",
                 (x, rect.bottom - PADDING - GOTO_HEIGHT - LINE_HEIGHT),
                 DIM_TEXT,
                 rect.width - 2 * PADDING,

@@ -16,7 +16,7 @@ from src.ui import cache_panel, hart_panel
 from src.ui.app import App
 from src.ui.cache_panel import CachePanel
 from src.ui.hart_status import hart_status, status_color
-from src.ui.theme import DIM_TEXT, HART_STAGE_COLORS, MISS_ROW, WINDOW_SIZE, Fonts, hart_color
+from src.ui.theme import DIM_TEXT, HART_IDLE, HART_STAGE_COLORS, MISS_ROW, WINDOW_SIZE, Fonts, hart_color
 from tests.test_system import EXIT, LOAD, STORE, make_system
 from tests.test_ui_bus import coherent_system
 
@@ -46,7 +46,8 @@ def test_execution_stages_have_distinct_colors():
     stages = [stage.value.upper() for stage, _ in hart_panel.STAGES]
     assert set(HART_STAGE_COLORS) == set(stages)
     assert len({status_color(stage) for stage in stages}) == len(stages)
-    assert status_color("IDLE") == HART_STATUS_COLORS["running"]
+    assert status_color("IDLE") == HART_IDLE
+    assert HART_IDLE not in HART_STAGE_COLORS.values()
     assert status_color("HIT") == HART_STATUS_COLORS["running"]
 
 

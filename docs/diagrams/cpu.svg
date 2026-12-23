@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="660" viewBox="0 0 1200 660" role="img" aria-labelledby="title desc">
+  <title id="title">CPU functional datapath</title>
+  <desc id="desc">PC selects an instruction from IMEM. Decode selects register operands and immediates. Execute computes pending effects. Memory instructions wait on the data port; write-back commits registers and the next PC. These blocks operate sequentially, not as an overlapping pipeline.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto-start-reverse"><path d="M0 0L8 4L0 8Z" fill="#087d8c"/></marker>
+    <style>text{font-family:DejaVu Sans,Arial,sans-serif;fill:#203448;font-size:17px}.title{font-size:28px;font-weight:bold}.head{font-size:20px;font-weight:bold}.small{font-size:14px;fill:#53677a}.node{stroke:#7b94ac;stroke-width:2;rx:10}.link{fill:none;stroke:#087d8c;stroke-width:2;marker-end:url(#arrow)}.both{marker-start:url(#arrow)}</style>
+  </defs>
+  <rect width="1200" height="660" fill="#f6f9fc"/>
+  <text x="30" y="40" class="title">CPU / one active instruction per Hart</text>
+  <rect x="25" y="80" width="895" height="535" class="node" fill="#fff"/>
+  <text x="40" y="104" class="small">Hart boundary</text>
+  <rect x="70" y="130" width="150" height="75" class="node" fill="#dfeefc"/>
+  <text x="145" y="161" text-anchor="middle" class="head">PC</text><text x="145" y="188" text-anchor="middle">32 bits</text>
+  <rect x="270" y="130" width="170" height="75" class="node" fill="#dfeefc"/>
+  <text x="355" y="161" text-anchor="middle" class="head">Fetch</text><text x="355" y="188" text-anchor="middle">4-byte instruction</text>
+  <rect x="960" y="120" width="200" height="95" class="node" fill="#e0f2f5"/>
+  <text x="1060" y="155" text-anchor="middle" class="head">Shared IMEM</text><text x="1060" y="188" text-anchor="middle">0 cycles</text>
+  <path d="M220 167H270" class="link"/><path d="M440 167H960" class="link"/><path d="M960 195H465V188H440" class="link"/>
+  <text x="625" y="153" class="small">Instruction address</text><text x="625" y="218" class="small">Instruction word</text>
+  <path d="M355 205V275" class="link"/>
+  <rect x="270" y="275" width="170" height="80" class="node" fill="#eae6fa"/>
+  <text x="355" y="307" text-anchor="middle" class="head">Decode</text><text x="355" y="334" text-anchor="middle">Op / rs / rd / imm</text>
+  <rect x="60" y="425" width="180" height="90" class="node" fill="#eae6fa"/>
+  <text x="150" y="458" text-anchor="middle" class="head">Register file</text><text x="150" y="486" text-anchor="middle">32 x 32 bits</text><text x="150" y="507" text-anchor="middle" class="small">x0 = 0</text>
+  <path d="M270 315H150V425" class="link"/>
+  <text x="162" y="387" class="small">Register selection</text>
+  <rect x="500" y="275" width="220" height="80" class="node" fill="#fff0d6"/>
+  <text x="610" y="305" text-anchor="middle" class="head">Execute</text><text x="610" y="331" text-anchor="middle">ALU / branch / address</text><text x="610" y="350" text-anchor="middle" class="small">Instruction latency E</text>
+  <path d="M440 305H500" class="link"/><path d="M240 470H470V335H500" class="link"/>
+  <text x="282" y="455" class="small">Register operands</text>
+  <rect x="760" y="275" width="130" height="80" class="node" fill="#fff0d6"/>
+  <text x="825" y="306" text-anchor="middle" class="head">Pending</text><text x="825" y="334" text-anchor="middle">effects</text>
+  <path d="M720 315H760" class="link"/><path d="M825 355V425" class="link"/>
+  <rect x="760" y="425" width="130" height="80" class="node" fill="#e1f1e5"/>
+  <text x="825" y="456" text-anchor="middle" class="head">Memory</text><text x="825" y="483" text-anchor="middle">access</text>
+  <rect x="960" y="415" width="200" height="100" class="node" fill="#e0f2f5"/>
+  <text x="1060" y="449" text-anchor="middle" class="head">Data port</text><text x="1060" y="477" text-anchor="middle">L1 or Bus</text><text x="1060" y="501" text-anchor="middle" class="small">Load / Store / Atomic</text>
+  <path d="M890 465H960" class="link both"/>
+  <rect x="500" y="535" width="220" height="60" class="node" fill="#ffe9da"/>
+  <text x="610" y="560" text-anchor="middle" class="head">Write-back</text><text x="610" y="584" text-anchor="middle">Commit rd + next PC</text>
+  <path d="M825 505V565H720" class="link"/><path d="M790 355V390H610V535" class="link"/>
+  <text x="620" y="414" class="small">No data access</text>
+  <path d="M500 550H150V515" class="link"/><path d="M500 580H42V167H70" class="link"/>
+  <text x="275" y="540" class="small">rd value</text><text x="275" y="604" class="small">next PC</text>
+  <text x="960" y="570" class="small">Waits block this Hart,</text><text x="960" y="592" class="small">not the other Harts.</text>
+  <text x="30" y="643" class="small">Functional data dependencies; not an RTL diagram or an overlapping pipeline.</text>
+</svg>

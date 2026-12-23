@@ -24,9 +24,13 @@ def test_usage_screenshots_have_visible_highlight_frames():
             assert surface.get_at((x + width // 2, y))[:3] == HIGHLIGHT_COLOR
             assert surface.get_at((x + width // 2, y + height - 1))[:3] == HIGHLIGHT_COLOR
 
-def test_docs_contains_only_user_guides_and_images():
+def test_docs_contains_user_and_development_guides_and_images():
     docs = Path(__file__).resolve().parents[1] / "docs"
-    assert {path.name for path in docs.iterdir()} == {"usage.md", "instructions.md", "images"}
+    assert {path.name for path in docs.iterdir()} - {"architecture.md"} == {
+        "usage.md", "instructions.md", "images",
+        "development-ui.md", "development-emulator.md",
+        "diagrams",
+    }
 
 
 def test_instruction_table_covers_all_supported_instructions_once():

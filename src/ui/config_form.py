@@ -27,7 +27,7 @@ SECTIONS = {
     "system": (
         "System",
         "Execution",
-        "Choose the Hart count and random seed. Cache mode is selected in the simulator.",
+        "Hart count and random seed.",
     ),
     "imem": ("IMEM", "Instruction memory", "Address layout for executable instructions."),
     "dmem": ("DMEM", "Data memory", "Storage, access latency and each Hart's stack."),
@@ -36,27 +36,53 @@ SECTIONS = {
     "instruction": (
         "Instructions",
         "Instruction latency",
-        "Execution latency in cycles per instruction.",
+        "Execute delay per instruction; e.g. ADD = 1 cycle. Integer >= 0.",
     ),
 }
 FIELD_INFO = {
-    "num_cores": ("Harts", "1 to 4 processors"),
-    "base_address": ("Base address", "Hexadecimal, e.g. 0x80000000"),
-    "size": ("Memory size", "Byte size: 2^14 or 16KiB"),
-    "stack_size": ("Stack per Hart", "Byte size: 2^12 or 4KiB"),
-    "num_sets": ("Sets", "Number of sets; power of two"),
-    "capacity_bytes": ("Capacity", "Read only: Sets × Ways × Cache line size (bytes)."),
-    "line_size_bytes": ("Cache line size", "Bytes per line: 16B or 2^4"),
-    "associativity": ("Ways", "Cache lines per set; power of two"),
-    "lookup_latency": ("Lookup latency", "Cycles per local cache access (hit or miss)"),
-    "snoop_latency": ("Snoop latency", "Cycles for coherence lookup and state update"),
-    "request_latency": ("Request latency", "Cycles to deliver a request / control message"),
-    "response_latency": ("Response latency", "Cycles to return data / completion acknowledgement"),
-    "read_latency": ("Read latency", "Cycles per read / LR"),
-    "write_latency": ("Write latency", "Cycles per write / SC; AMO = read + write"),
-    "seed": ("Random seed", "System-wide seed; random cache replacement uses seed + Hart ID"),
-    "replacement": ("Replacement", "LRU or random victim selection"),
+    "num_cores": ("Harts", "Number of Harts; e.g. 2. Integer from 1 to 4."),
+    "stack_size": (
+        "Stack per Hart",
+        "Private stack capacity; e.g. 1KiB.\nPositive 16B multiple; all stacks + data must fit DMEM.",
+    ),
+    "num_sets": ("Sets", "Number of sets; e.g. 32. Power of two, >= 1."),
+    "capacity_bytes": (
+        "Capacity",
+        "Sets × Ways × line size; e.g. 32 × 2 × 16B = 1KiB. Read only.",
+    ),
+    "line_size_bytes": ("Cache line size", "Bytes per line; e.g. 16B. Power of two, >= 4B."),
+    "associativity": ("Ways", "Lines per set; e.g. 2. Power of two, >= 1."),
+    "lookup_latency": ("Lookup latency", "Local Cache access delay; e.g. 1 cycle. Integer >= 0."),
+    "snoop_latency": ("Snoop latency", "Coherence lookup delay; e.g. 1 cycle. Integer >= 0."),
+    "request_latency": ("Request latency", "Request transfer delay; e.g. 1 cycle. Integer >= 0."),
+    "response_latency": ("Response latency", "Response transfer delay; e.g. 0 cycles. Integer >= 0."),
+    "read_latency": ("Read latency", "DMEM read / LR delay; e.g. 20 cycles. Integer >= 0."),
+    "write_latency": ("Write latency", "DMEM write / SC delay; e.g. 20 cycles. Integer >= 0."),
+    "seed": ("Random seed", "Reproduce random choices; e.g. 0. Integer >= 0."),
+    "replacement": ("Replacement", "Choose a line to replace; e.g. LRU. LRU or RANDOM."),
 }
+MEMORY_FIELD_INFO = {
+    ("imem", "base_address"): (
+        "Base address", "Instruction start address; e.g. 0x00000000.\nAlign to 4B; range must fit RV32.",
+    ),
+    ("imem", "size"): (
+        "Memory size", "Instruction capacity; e.g. 16KiB.\nPower of two, >= 4B; must fit the program.",
+    ),
+    ("dmem", "base_address"): (
+        "Base address",
+        "Data start address; e.g. 0x80000000.\nEnd: 16B aligned. With Cache: start aligned to line size.",
+    ),
+    ("dmem", "size"): (
+        "Memory size",
+        "Data capacity; e.g. 64KiB.\nPower of two; fit RV32. With Cache: multiple of line size.",
+    ),
+}
+
+
+def field_info(section, key):
+    return MEMORY_FIELD_INFO.get((section, key), FIELD_INFO.get(key, (key, "")))
+
+
 HIDDEN_SYSTEM_FIELDS = ("max_cycles", "use_cache", "protocol")
 
 

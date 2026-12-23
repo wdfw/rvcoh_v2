@@ -101,7 +101,9 @@ def test_positioning_does_not_read_or_scan_storage(app, monkeypatch):  # noqa: F
         ("Address", "0X80000007", 0x80000007),
         ("Address", "ff", 255),
         ("Set", "10", 10),
-        ("Set", "0x10", 16),
+        ("Set", "0", 0),
+        ("Set", "010", 10),
+        ("Set", " 31 ", 31),
     ],
 )
 def test_input_notation(mode, raw, expected):
@@ -112,10 +114,21 @@ def test_input_notation(mode, raw, expected):
     assert calls == [(mode, expected)] and not control.error
 
 
-@pytest.mark.parametrize("raw", ["", "  ", "-1", "+4", "xyz", "0x"])
-def test_invalid_input_does_not_navigate(raw):
+@pytest.mark.parametrize("raw", ["0x10", "0X10", "0b10", "0o10", "ff", "1_0", "1.5"])
+def test_set_input_rejects_non_decimal_notation(raw):
     calls = []
-    control = GoToControl(lambda *args: calls.append(args))
+    control = GoToControl(lambda *args: calls.append(args), mode="Set")
+    control.value.set(raw)
+    control.submit()
+    assert control.error == "Invalid decimal set"
+    assert not calls
+
+
+@pytest.mark.parametrize("mode", ["Address", "Set"])
+@pytest.mark.parametrize("raw", ["", "  ", "-1", "+4", "xyz", "0x"])
+def test_invalid_input_does_not_navigate(raw, mode):
+    calls = []
+    control = GoToControl(lambda *args: calls.append(args), mode=mode)
     control.value.set(raw)
     control.submit()
     assert control.error and not calls
@@ -246,7 +259,7 @@ def test_compact_control_has_no_description_row(canvas, monkeypatch, mode, error
     control = GoToControl(lambda *args: None, mode=mode)
     control.value.set("12")
     control.error = error
-    rect = pygame.Rect(10, 10, 400, GOTO_HEIGHT)
+    rect = pygame.Rect(10, 40, 400, GOTO_HEIGHT)
     control.draw(surface, fonts, rect)
     assert texts == [mode, "12"] + ([error] if error else [])
     assert control.button.bottom == control.field.bottom == rect.bottom
@@ -257,13 +270,13 @@ def test_compact_control_has_no_description_row(canvas, monkeypatch, mode, error
 
 @pytest.mark.parametrize("mode,raw", [("Set", "sas"), ("Address", "xyz")])
 @pytest.mark.parametrize("width", [220, 420, 900])
-def test_error_is_after_go_on_same_row_and_clears(canvas, monkeypatch, mode, raw, width):  # noqa: F811
+def test_error_replaces_row_above_go_and_clears(canvas, monkeypatch, mode, raw, width):  # noqa: F811
     from src.ui import goto_control
-    from src.ui.theme import ERROR_TEXT
+    from src.ui.theme import ERROR_TEXT, LINE_HEIGHT
 
     surface, fonts = canvas
     control = GoToControl(lambda *args: None, mode=mode)
-    rect = pygame.Rect(10, 10, width, GOTO_HEIGHT)
+    rect = pygame.Rect(10, 40, width, GOTO_HEIGHT)
     control.value.set(raw)
     control.submit()
     calls = []
@@ -271,10 +284,13 @@ def test_error_is_after_go_on_same_row_and_clears(canvas, monkeypatch, mode, raw
     control.draw(surface, fonts, rect)
     message = calls[-1]
     assert message[2] == control.error and message[4] == ERROR_TEXT
-    assert message[3] == (control.button.right + 8, rect.y + 3)
+    assert message[3] == (rect.x, rect.y - LINE_HEIGHT)
     assert message[3][0] + message[5] <= rect.right
     assert control.field.w >= 64 and control.field.right < control.button.left
     assert control.button.w >= 60
+    assert control.button.right == rect.right
+    previous_field = control.field.copy()
+    previous_button = control.button.copy()
     control.editing = True
     control.entry.anchor = 0
     control.entry.cursor = len(raw)
@@ -284,6 +300,7 @@ def test_error_is_after_go_on_same_row_and_clears(canvas, monkeypatch, mode, raw
     calls.clear()
     control.draw(surface, fonts, rect)
     assert control.button.right == rect.right
+    assert control.field == previous_field and control.button == previous_button
     assert [call[2] for call in calls] == [mode, "0"]
 
 

@@ -1,7 +1,14 @@
 """Format Hart stages and cache access colors without inferring component state."""
 
 from src.core.event import EventComponent
-from src.ui.theme import HART_EXITED, HART_MISS, HART_RUNNING, HART_STAGE_COLORS, HART_UPGRADE
+from src.ui.theme import (
+    HART_EXITED,
+    HART_IDLE,
+    HART_MISS,
+    HART_RUNNING,
+    HART_STAGE_COLORS,
+    HART_UPGRADE,
+)
 
 
 def cache_request(task):
@@ -21,6 +28,8 @@ def hart_status(hart) -> str:
 
 
 def status_color(status: str):
+    if status == "IDLE":
+        return HART_IDLE
     if status == "MISS":
         return HART_MISS
     if status == "UPGRADE":

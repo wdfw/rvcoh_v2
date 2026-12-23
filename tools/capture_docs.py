@@ -76,7 +76,7 @@ def build():
         )
 
 
-def capture():
+def capture(*, launcher_only=False):
     os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
     os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
     import pygame
@@ -116,6 +116,9 @@ def capture():
                 save(f"launcher-{section}.png", surface)
                 if section == "system":
                     save("launcher-compiler.png", surface)
+
+        if launcher_only:
+            return
 
         layout = SystemLayoutView(load_config(ROOT / "example/input/config.yaml"))
         surface = pygame.Surface((1280, 1320))
@@ -188,5 +191,6 @@ def capture():
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--build", action="store_true")
+    parser.add_argument("--launcher-only", action="store_true")
     args = parser.parse_args()
-    build() if args.build else capture()
+    build() if args.build else capture(launcher_only=args.launcher_only)

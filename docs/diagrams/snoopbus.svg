@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="790" viewBox="0 0 1200 790" role="img" aria-labelledby="title desc">
+  <title id="title">SnoopBus coherence transaction model</title>
+  <desc id="desc">A requesting cache reserves affected lines, transfers a request and broadcasts to peers. Snoop delay is the maximum peer delay. Protocol rules determine data supply, write-back and invalidation before the response. The requester fills or acquires permission and releases the lines.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto-start-reverse"><path d="M0 0L8 4L0 8Z" fill="#087d8c"/></marker>
+    <style>text{font-family:DejaVu Sans,Arial,sans-serif;fill:#203448;font-size:17px}.title{font-size:28px;font-weight:bold}.head{font-size:20px;font-weight:bold}.small{font-size:14px;fill:#53677a}.node{stroke:#7b94ac;stroke-width:2;rx:10}.link{fill:none;stroke:#087d8c;stroke-width:2;marker-end:url(#arrow)}.both{marker-start:url(#arrow)}</style>
+  </defs>
+  <rect width="1200" height="790" fill="#f6f9fc"/>
+  <text x="30" y="40" class="title">SnoopBus / line-level coherence</text>
+  <rect x="40" y="90" width="240" height="85" class="node" fill="#eae6fa"/>
+  <text x="160" y="122" text-anchor="middle" class="head">Requesting Cache</text><text x="160" y="152" text-anchor="middle">BusRd / BusRdX / BusUpgr</text>
+  <rect x="350" y="90" width="240" height="85" class="node" fill="#fff0d6"/>
+  <text x="470" y="122" text-anchor="middle" class="head">Line reservation</text><text x="470" y="152" text-anchor="middle">Target + valid victim</text>
+  <rect x="660" y="90" width="200" height="85" class="node" fill="#dfeefc"/>
+  <text x="760" y="122" text-anchor="middle" class="head">Request transfer</text><text x="760" y="152" text-anchor="middle">Q cycles</text>
+  <rect x="950" y="90" width="210" height="85" class="node" fill="#dfeefc"/>
+  <text x="1055" y="122" text-anchor="middle" class="head">Snoop broadcast</text><text x="1055" y="152" text-anchor="middle">Parallel peers</text>
+  <path d="M280 132H350" class="link"/><path d="M590 132H660" class="link"/><path d="M860 132H950" class="link"/>
+  <text x="365" y="202" class="small">Busy line: retry after 1 cycle</text>
+  <path d="M1055 175V240H520V285" class="link"/><path d="M780 240V285" class="link"/><path d="M1040 240V285" class="link"/>
+  <text x="660" y="226" class="small">S = max(peer snoop latency)</text>
+  <g fill="#eae6fa"><rect x="400" y="285" width="240" height="95" class="node"/><rect x="660" y="285" width="240" height="95" class="node"/><rect x="920" y="285" width="240" height="95" class="node"/></g>
+  <g text-anchor="middle"><text x="520" y="318" class="head">Peer L1</text><text x="780" y="318" class="head">Peer L1</text><text x="1040" y="318" class="head">Peer L1</text><text x="520" y="349">Tag + State + Data</text><text x="780" y="349">Tag + State + Data</text><text x="1040" y="349">Tag + State + Data</text></g>
+  <path d="M520 380V425H1040V380M780 380V425" fill="none" stroke="#087d8c" stroke-width="2"/>
+  <path d="M650 425V485" class="link"/>
+  <text x="675" y="456" class="small">Barrier complete</text>
+  <rect x="400" y="485" width="470" height="95" class="node" fill="#fff0d6"/>
+  <text x="635" y="516" text-anchor="middle" class="head">Protocol + data selection</text><text x="635" y="545" text-anchor="middle">Dirty supplier / DMEM / permission only</text><text x="635" y="570" text-anchor="middle" class="small">Peer state updates and required write-back finish here</text>
+  <rect x="40" y="485" width="240" height="95" class="node" fill="#e0f2f5"/>
+  <text x="160" y="518" text-anchor="middle" class="head">DMEM</text><text x="160" y="550" text-anchor="middle">Read R / write W</text>
+  <path d="M280 532H400" class="link both"/>
+  <text x="291" y="509" class="small">If required</text>
+  <rect x="930" y="485" width="230" height="95" class="node" fill="#dfeefc"/>
+  <text x="1045" y="518" text-anchor="middle" class="head">Response transfer</text><text x="1045" y="550" text-anchor="middle">P cycles</text>
+  <path d="M870 532H930" class="link"/><path d="M1045 580V660" class="link"/>
+  <text x="70" y="624" class="small">BusUpgr: acknowledgement only; no data refill.</text>
+  <text x="70" y="651" class="small">Atomic / LR / SC: synchronize all caches, then access DMEM.</text>
+  <rect x="930" y="660" width="230" height="85" class="node" fill="#e1f1e5"/>
+  <text x="1045" y="691" text-anchor="middle" class="head">Requester completion</text><text x="1045" y="720" text-anchor="middle">Fill / grant; release lines</text>
+  <path d="M930 706H20V132H40" class="link"/>
+  <text x="30" y="775" class="small">Independent lines may proceed concurrently. Line reservations are not LR / SC reservations.</text>
+</svg>

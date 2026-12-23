@@ -5,7 +5,7 @@ from weakref import WeakMethod
 import pygame
 
 from src.ui.launcher_widgets import Entry, Value
-from src.ui.theme import BORDER, ERROR_TEXT, HIGHLIGHT, PANEL, TEXT, draw_text
+from src.ui.theme import BORDER, ERROR_TEXT, HIGHLIGHT, LINE_HEIGHT, PANEL, TEXT, draw_text
 
 GOTO_HEIGHT = 24
 
@@ -78,9 +78,11 @@ class GoToControl:
         try:
             if not raw or raw.startswith(("-", "+")):
                 raise ValueError
-            value = int(raw, 16 if self.mode == "Address" or raw.lower().startswith("0x") else 10)
+            if self.mode == "Set" and any(c not in "0123456789" for c in raw):
+                raise ValueError
+            value = int(raw, 16 if self.mode == "Address" else 10)
         except ValueError:
-            self.error = "Invalid hex address" if self.mode == "Address" else "Invalid set index"
+            self.error = "Invalid hex address" if self.mode == "Address" else "Invalid decimal set"
             return
         try:
             navigate = (
@@ -104,13 +106,7 @@ class GoToControl:
             self.blur()
             return
         self.selector = pygame.Rect(rect.x, rect.y, label_w, 24)
-        # Errors share the input row, after Go; never add a description row.
-        error_w = (
-            min(fonts.small.size(self.error)[0] + 8, max(0, rect.w - label_w - button_w - 80))
-            if self.error
-            else 0
-        )
-        self.button = pygame.Rect(rect.right - button_w - error_w, rect.y, button_w, 24)
+        self.button = pygame.Rect(rect.right - button_w, rect.y, button_w, 24)
         self.field = pygame.Rect(
             self.selector.right + 4, rect.y, max(0, self.button.left - self.selector.right - 8), 24
         )
@@ -159,12 +155,15 @@ class GoToControl:
             pygame.draw.line(surface, HIGHLIGHT, (cursor_x, rect.y + 4), (cursor_x, rect.y + 19))
         pygame.draw.rect(surface, BORDER, self.button, 1)
         surface.blit(button_text, button_text.get_rect(center=self.button.center))
-        if self.error and error_w:
+        # Temporarily replace the panel's shortcut row, keeping input geometry fixed.
+        error_rect = pygame.Rect(rect.x, rect.y - LINE_HEIGHT, rect.w, LINE_HEIGHT)
+        if self.error and surface.get_clip().contains(error_rect):
+            pygame.draw.rect(surface, PANEL, error_rect)
             draw_text(
                 surface,
                 fonts.small,
                 self.error,
-                (self.button.right + 8, rect.y + 3),
+                error_rect.topleft,
                 ERROR_TEXT,
-                error_w - 8,
+                error_rect.w,
             )

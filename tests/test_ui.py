@@ -132,6 +132,8 @@ def test_layout_selection_and_rendering_are_read_only(canvas, count):
     app.draw(surface, fonts)
     assert snapshot(app.system) == before
     app.handle_key(pygame.K_TAB)
+    assert app.selected == count - 1
+    app.handle_key(pygame.K_1)
     assert app.selected == 0
     app.handle_key(pygame.K_4)
     assert app.selected == (3 if count == 4 else 0)

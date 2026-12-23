@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="670" viewBox="0 0 1200 670" role="img" aria-labelledby="title desc">
+  <title id="title">IMEM and DMEM models</title>
+  <desc id="desc">IMEM fetch is immediate. DMEM requests pass range access control, wait for a read or write delay, then sample or commit bytes. Per-byte access state coordinates exclusive operations; LR/SC reservations are separate from access locks.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto-start-reverse"><path d="M0 0L8 4L0 8Z" fill="#087d8c"/></marker>
+    <style>text{font-family:DejaVu Sans,Arial,sans-serif;fill:#203448;font-size:17px}.title{font-size:28px;font-weight:bold}.head{font-size:20px;font-weight:bold}.small{font-size:14px;fill:#53677a}.node{stroke:#7b94ac;stroke-width:2;rx:10}.link{fill:none;stroke:#087d8c;stroke-width:2;marker-end:url(#arrow)}.both{marker-start:url(#arrow)}</style>
+  </defs>
+  <rect width="1200" height="670" fill="#f6f9fc"/>
+  <text x="30" y="40" class="title">Memory model / byte-addressed, little-endian</text>
+  <rect x="40" y="80" width="1120" height="150" class="node" fill="#fff"/>
+  <text x="60" y="108" class="head">IMEM</text>
+  <rect x="80" y="130" width="210" height="65" class="node" fill="#dfeefc"/>
+  <text x="185" y="169" text-anchor="middle">Hart PC / Fetch</text>
+  <rect x="460" y="130" width="260" height="65" class="node" fill="#e0f2f5"/>
+  <text x="590" y="169" text-anchor="middle">Instruction bytes</text>
+  <rect x="890" y="130" width="230" height="65" class="node" fill="#dfeefc"/>
+  <text x="1005" y="169" text-anchor="middle">32-bit instruction</text>
+  <path d="M290 162H460" class="link"/><path d="M720 162H890" class="link"/>
+  <text x="323" y="149" class="small">Immediate read</text><text x="766" y="149" class="small">0 cycles</text>
+  <rect x="40" y="270" width="1120" height="350" class="node" fill="#fff"/>
+  <text x="60" y="299" class="head">DMEM</text>
+  <rect x="60" y="340" width="200" height="80" class="node" fill="#dfeefc"/>
+  <text x="160" y="371" text-anchor="middle" class="head">Request</text><text x="160" y="400" text-anchor="middle">Address / size / op</text>
+  <rect x="310" y="340" width="200" height="80" class="node" fill="#fff0d6"/>
+  <text x="410" y="371" text-anchor="middle" class="head">Range access</text><text x="410" y="400" text-anchor="middle">Shared / exclusive</text>
+  <rect x="560" y="340" width="220" height="80" class="node" fill="#eae6fa"/>
+  <text x="670" y="371" text-anchor="middle" class="head">Service delay</text><text x="670" y="400" text-anchor="middle">Read R / Write W</text>
+  <rect x="840" y="340" width="280" height="80" class="node" fill="#e1f1e5"/>
+  <text x="980" y="371" text-anchor="middle" class="head">Completion</text><text x="980" y="400" text-anchor="middle">Read sample / write commit</text>
+  <path d="M260 380H310" class="link"/><path d="M510 380H560" class="link"/><path d="M780 380H840" class="link"/>
+  <path d="M410 340V312H284V360H310" class="link"/>
+  <text x="435" y="326" class="small">Busy: retry after 1 cycle</text>
+  <rect x="310" y="495" width="200" height="85" class="node" fill="#fff0d6"/>
+  <text x="410" y="526" text-anchor="middle" class="head">Byte access state</text><text x="410" y="555" text-anchor="middle" class="small">Active count / lock</text>
+  <rect x="560" y="495" width="220" height="85" class="node" fill="#e0f2f5"/>
+  <text x="670" y="526" text-anchor="middle" class="head">Byte storage</text><text x="670" y="555" text-anchor="middle" class="small">Data + per-byte metadata</text>
+  <rect x="840" y="495" width="280" height="85" class="node" fill="#eae6fa"/>
+  <text x="980" y="526" text-anchor="middle" class="head">LR / SC reservations</text><text x="980" y="555" text-anchor="middle" class="small">Hart IDs associated with bytes</text>
+  <path d="M410 420V495" class="link both"/><path d="M980 420V495" class="link both"/>
+  <path d="M880 420V460H670V495" class="link both"/>
+  <text x="60" y="645" class="small">AMO: R + W cycles under an exclusive range lock. SC validates its reservation at completion, even on failure.</text>
+</svg>

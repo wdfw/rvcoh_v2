@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800" role="img" aria-labelledby="title desc">
+  <title id="title">RVCOH system component model</title>
+  <desc id="desc">All Harts share instruction and data memory. Each Hart optionally has a private L1 data cache. A Bus or SnoopBus connects data paths; Console serves all Harts through ECALL. A shared cycle scheduler advances the model.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto-start-reverse"><path d="M0 0L8 4L0 8Z" fill="#087d8c"/></marker>
+    <style>text{font-family:DejaVu Sans,Arial,sans-serif;fill:#203448;font-size:18px}.title{font-size:28px;font-weight:bold}.head{font-size:21px;font-weight:bold}.small{font-size:15px;fill:#53677a}.node{stroke:#7b94ac;stroke-width:2;rx:10}.link{fill:none;stroke:#087d8c;stroke-width:2;marker-start:url(#arrow);marker-end:url(#arrow)}</style>
+  </defs>
+  <rect width="1200" height="800" fill="#f6f9fc"/>
+  <text x="30" y="42" class="title">System model</text>
+  <rect x="40" y="80" width="800" height="80" class="node" fill="#e0f2f5"/>
+  <text x="440" y="112" text-anchor="middle" class="head">Shared IMEM</text>
+  <text x="440" y="140" text-anchor="middle">Instruction fetch: 0 cycles</text>
+  <rect x="40" y="205" width="800" height="150" class="node" fill="#fff"/>
+  <text x="55" y="230" class="small">Private Harts</text>
+  <path d="M170 160V245" class="link"/><path d="M430 160V245" class="link"/><path d="M690 160V245" class="link"/>
+  <text x="466" y="187" class="small">PC / instruction</text>
+  <g fill="#fff0d6"><rect x="60" y="245" width="220" height="85" class="node"/><rect x="320" y="245" width="220" height="85" class="node"/><rect x="580" y="245" width="220" height="85" class="node"/></g>
+  <g text-anchor="middle"><text x="170" y="278" class="head">Hart 0 / RV32IMA</text><text x="430" y="278" class="head">Hart 1 / RV32IMA</text><text x="690" y="278" class="head">Hart N-1 / RV32IMA</text><text x="170" y="307" class="small">PC + registers + state</text><text x="430" y="307" class="small">PC + registers + state</text><text x="690" y="307" class="small">PC + registers + state</text></g>
+  <path d="M170 330V405" class="link"/><path d="M430 330V405" class="link"/><path d="M690 330V405" class="link"/>
+  <text x="460" y="384" class="small">Data requests / results</text>
+  <g fill="#eae6fa"><rect x="60" y="405" width="220" height="95" class="node"/><rect x="320" y="405" width="220" height="95" class="node"/><rect x="580" y="405" width="220" height="95" class="node"/></g>
+  <g text-anchor="middle"><text x="170" y="437" class="head">Private L1 D-cache</text><text x="430" y="437" class="head">Private L1 D-cache</text><text x="690" y="437" class="head">Private L1 D-cache</text><text x="170" y="466">Hart 0</text><text x="430" y="466">Hart 1</text><text x="690" y="466">Hart N-1</text><text x="170" y="488" class="small">Optional</text><text x="430" y="488" class="small">Optional</text><text x="690" y="488" class="small">Optional</text></g>
+  <path d="M170 500V560" class="link"/><path d="M430 500V560" class="link"/><path d="M690 500V560" class="link"/>
+  <text x="460" y="537" class="small">Line transfers / coherence</text>
+  <rect x="40" y="560" width="800" height="75" class="node" fill="#dfeefc"/>
+  <text x="440" y="590" text-anchor="middle" class="head">Bus / SnoopBus</text>
+  <text x="440" y="618" text-anchor="middle">Request delay Q / response delay P</text>
+  <path d="M440 635V690" class="link"/>
+  <rect x="40" y="690" width="800" height="80" class="node" fill="#e0f2f5"/>
+  <text x="440" y="722" text-anchor="middle" class="head">Shared DMEM</text>
+  <text x="440" y="750" text-anchor="middle">Read: R / write: W / AMO: R + W cycles</text>
+  <path d="M840 285H930" class="link"/>
+  <text x="850" y="270" class="small">ECALL</text>
+  <rect x="930" y="205" width="230" height="125" class="node" fill="#fff0d6"/>
+  <text x="1045" y="240" text-anchor="middle" class="head">Console</text>
+  <text x="1045" y="270" text-anchor="middle">All Harts</text>
+  <text x="1045" y="300" text-anchor="middle" class="small">Per-Hart input queues</text>
+  <path d="M1045 330V405" class="link"/>
+  <rect x="930" y="405" width="230" height="95" class="node" fill="#fff"/>
+  <text x="1045" y="440" text-anchor="middle" class="head">Terminal / Host</text>
+  <text x="1045" y="470" text-anchor="middle" class="small">Input + display</text>
+  <rect x="930" y="560" width="230" height="210" class="node" fill="#fff" stroke-dasharray="6 5"/>
+  <text x="1045" y="600" text-anchor="middle" class="head">Cycle scheduler</text>
+  <text x="1045" y="637" text-anchor="middle">One global clock</text>
+  <text x="1045" y="669" text-anchor="middle">Events suspend /</text>
+  <text x="1045" y="695" text-anchor="middle">resume each Hart</text>
+  <text x="1045" y="740" text-anchor="middle" class="small">Simulation control</text>
+</svg>

@@ -136,7 +136,7 @@ class ImemPanel:
             draw_text(
                 surface,
                 fonts.small,
-                "[↑↓]scroll [←→]page [Home]PC",
+                "" if self.goto.error else "[↑↓]scroll [←→]page [Home]PC",
                 (x, rect.bottom - PADDING - GOTO_HEIGHT - LINE_HEIGHT),
                 DIM_TEXT,
                 width,

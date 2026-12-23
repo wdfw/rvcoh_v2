@@ -272,7 +272,7 @@ class CachePanel:
         draw_text(
             surface,
             fonts.small,
-            "[V]filter [T]tag/line [Home]follow [↑↓]scroll [←→]page",
+            "" if self.goto.error else "[V]filter [T]tag/line [Home]follow [↑↓]scroll [←→]page",
             (rect.left + PADDING, rect.bottom - PADDING - LINE_HEIGHT - GOTO_HEIGHT),
             DIM_TEXT,
             rect.width - 2 * PADDING,
@@ -287,8 +287,8 @@ class CachePanel:
         )
         draw_text(surface, fonts.small, title, (x, y), TEXT, width)
         mode = "valid" if self.valid_only else "all"
-        follow = "on" if self.follow_events else "off"
-        info = f"{config.replacement} {valid} valid  filter:{mode}  follow:{follow}"
+        follow = f"H{self.cache.hart_id}" if self.follow_events else "off"
+        info = f"{config.replacement} {valid} valid  filter:{mode}  follow: {follow}"
         draw_text(surface, fonts.small, info, (x, y + LINE_HEIGHT), DIM_TEXT, width)
         pending_set, text = self._pending(task)
         if status is not None:

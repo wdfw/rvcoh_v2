@@ -2,7 +2,7 @@
 
 import pygame
 
-from src.ui.config_form import CHOICES, FIELD_INFO, SECTIONS
+from src.ui.config_form import CHOICES, SECTIONS, field_info
 from src.ui.launcher import PATH_FIELDS
 from src.ui.launcher_widgets import ACCENT, BG, BORDER, MUTED, FormUI, wrapped_lines
 
@@ -246,7 +246,14 @@ class LauncherView:
         ]
         self.instruction_columns = 2 if area.w >= 460 else 1
         columns = self.instruction_columns if self.section == "instruction" else 1
-        row_height = 44 if self.section == "instruction" else 78
+        hints = {
+            key: wrapped_lines(field_info(self.section, key)[1], ui.small, area.w - 36)
+            for key, _ in fields
+        }
+        row_height = (
+            44 if self.section == "instruction"
+            else max(78, 42 + 18 * max((len(lines) for lines in hints.values()), default=0))
+        )
         total = fields_top + ((len(fields) + columns - 1) // columns) * row_height + 8
         self.max_scroll = max(0, total - area.h)
         self.scroll = max(0, min(self.scroll, self.max_scroll))
@@ -264,7 +271,7 @@ class LauncherView:
                 ui.text(key, (x, y + 8))
                 ui.field(variable, (x + label_width, y, column_width - label_width - 12, 34))
             else:
-                label, hint = FIELD_INFO.get(key, (key, ""))
+                label, _ = field_info(self.section, key)
                 field_x = x + 164
                 ui.text(label, (x, y + 8), width=156)
                 ui.field(
@@ -273,7 +280,7 @@ class LauncherView:
                     CHOICES.get((self.section, key), ()),
                     readonly=(self.section, key) == ("cache", "capacity_bytes"),
                 )
-                for line_index, line in enumerate(wrapped_lines(hint, ui.small, area.w - 36)):
+                for line_index, line in enumerate(hints[key]):
                     ui.text(line, (x, y + 38 + line_index * 18), MUTED, ui.small)
         ui.surface.set_clip(None)
         self.scrollbar(area, self.scroll, total, "config")

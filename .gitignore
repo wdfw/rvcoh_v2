@@ -23,6 +23,9 @@ coverage.xml
 # Documentation: ignore Python scripts, including nested folders
 /docs/**/*.py
 
+# Local architecture draft; keep it out of version control for now.
+/docs/architecture.md
+
 # Generated compiler artifacts
 /output/
 /build/

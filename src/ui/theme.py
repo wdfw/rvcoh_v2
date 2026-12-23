@@ -17,6 +17,7 @@ ERROR_TEXT = (255, 120, 120)
 HART_COLORS = ((240, 195, 85), (100, 190, 235), (155, 210, 125), (200, 150, 225))
 PC_TEXT = (22, 24, 30)
 HART_RUNNING = (120, 200, 120)  # 原版 UI：正常執行
+HART_IDLE = (100, 225, 235)  # Bright cyan, distinct from memory access green.
 HART_STAGE_COLORS = {
     "FETCH": (100, 190, 235),
     "DECODE": (200, 150, 225),
